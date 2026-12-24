@@ -39,38 +39,38 @@ struct LibraryView: View {
                 .navigationDestination(for: LibraryDestination.self) { destination in
                     destinationView(destination)
                 }
-                .sheet(item: $editing) { editor in
-                    TileForm(editor: editor) { title, details, color, cover in
-                        saveEditor(editor, title: title, details: details, color: color, cover: cover)
-                    }
-                }
-                .fileImporter(isPresented: $isImporting, allowedContentTypes: Self.allowedTypes) {
-                    importScore($0)
-                }
-                .alert(
-                    "Bibliothèque",
-                    isPresented: Binding(
-                        get: { libraryError != nil },
-                        set: { if !$0 { libraryError = nil } }
-                    )
-                ) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    Text(libraryError ?? "")
-                }
-                .alert(
-                    pendingDeletion?.title ?? "",
-                    isPresented: Binding(
-                        get: { pendingDeletion != nil },
-                        set: { if !$0 { pendingDeletion = nil } }
-                    ),
-                    presenting: pendingDeletion
-                ) { deletion in
-                    Button("Supprimer", role: .destructive) { delete(deletion) }
-                    Button("Annuler", role: .cancel) {}
-                } message: { deletion in
-                    Text(deletion.message)
-                }
+        }
+        .sheet(item: $editing) { editor in
+            TileForm(editor: editor) { title, details, color, cover in
+                saveEditor(editor, title: title, details: details, color: color, cover: cover)
+            }
+        }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: Self.allowedTypes) {
+            importScore($0)
+        }
+        .alert(
+            "Bibliothèque",
+            isPresented: Binding(
+                get: { libraryError != nil },
+                set: { if !$0 { libraryError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(libraryError ?? "")
+        }
+        .alert(
+            pendingDeletion?.title ?? "",
+            isPresented: Binding(
+                get: { pendingDeletion != nil },
+                set: { if !$0 { pendingDeletion = nil } }
+            ),
+            presenting: pendingDeletion
+        ) { deletion in
+            Button("Supprimer", role: .destructive) { delete(deletion) }
+            Button("Annuler", role: .cancel) {}
+        } message: { deletion in
+            Text(deletion.message)
         }
     }
 
