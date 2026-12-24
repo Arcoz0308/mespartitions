@@ -6,8 +6,16 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \Score.importedAt, order: .reverse) private var scores: [Score]
-    @Query(sort: \ScoreGroup.name) private var groups: [ScoreGroup]
+    @Query(sort: [SortDescriptor(\Score.position), SortDescriptor(\Score.importedAt, order: .reverse)])
+    private var scores: [Score]
+    @Query(sort: [SortDescriptor(\ScoreGroup.position), SortDescriptor(\ScoreGroup.name)])
+    private var groups: [ScoreGroup]
+
+    @AppStorage("librarySort") private var sort = LibrarySort.manual
+    @AppStorage("libraryLayout") private var layout = LibraryLayout.tiles
+    @AppStorage("samplesPosition") private var samplesPosition = -2
+    @AppStorage("ungroupedPosition") private var ungroupedPosition = -1
+    @AppStorage("sampleOrder") private var sampleOrder = ""
 
     @State private var path: [LibraryDestination] = []
     @State private var importGroup: ScoreGroup?
@@ -15,6 +23,7 @@ struct LibraryView: View {
     @State private var editing: TileEditor?
     @State private var libraryError: String?
     @State private var pendingDeletion: Deletion?
+    @State private var reordering: LibraryFolder?
 
     private static let samples = [
         SampleScore(id: "BWV269", title: "Aus meines Herzens Grunde", details: "J. S. Bach · SATB"),
@@ -29,14 +38,10 @@ struct LibraryView: View {
         UTType(importedAs: "com.recordare.musicxml.uncompressed", conformingTo: .xml),
         .xml
     ]
-    private static let columns = [
-        GridItem(.flexible(minimum: 0), spacing: 16),
-        GridItem(.flexible(minimum: 0))
-    ]
 
     var body: some View {
         NavigationStack(path: $path) {
-            folderGrid
+            homeView
                 .navigationDestination(for: LibraryDestination.self) { destination in
                     destinationView(destination)
                 }
@@ -45,6 +50,9 @@ struct LibraryView: View {
             TileForm(editor: editor) { title, details, color, cover in
                 saveEditor(editor, title: title, details: details, color: color, cover: cover)
             }
+        }
+        .sheet(item: $reordering) { folder in
+            ReorderView(items: manualItems(in: folder)) { saveOrder($0, in: folder) }
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: Self.allowedTypes) {
             importScore($0)
@@ -75,95 +83,56 @@ struct LibraryView: View {
         }
     }
 
-    private var folderGrid: some View {
-        tileGrid {
-            folderLink(.samples, title: "Exemples", details: "Partitions de démonstration", tint: .teal)
-            folderLink(.ungrouped, title: "Sans dossier", details: "Partitions à classer", tint: .secondary)
-            ForEach(groups) { group in
-                folderLink(
-                    .group(group.persistentModelID),
-                    title: group.name,
-                    details: group.details,
-                    cover: group.cover,
-                    tint: GroupColor.color(for: group)
-                )
-                .contextMenu {
-                    Button("Modifier le dossier", systemImage: "pencil") { editing = .group(group) }
-                    Button("Supprimer le dossier", systemImage: "trash", role: .destructive) {
-                        pendingDeletion = .group(group)
+    // MARK: Écrans
+
+    private var homeView: some View {
+        collection(of: .home)
+            .navigationTitle("Mes Partitions")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { displayMenu(for: .home) }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Nouveau dossier", systemImage: "folder.badge.plus") {
+                            editing = .newGroup
+                        }
+                        Button("Importer une partition", systemImage: "arrow.down.document") {
+                            beginImport(into: nil)
+                        }
+                    } label: {
+                        Label("Ajouter", systemImage: "plus")
                     }
                 }
             }
-        }
-        .navigationTitle("Mes Partitions")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Nouveau dossier", systemImage: "folder.badge.plus") {
-                        editing = .newGroup
-                    }
-                    Button("Importer une partition", systemImage: "arrow.down.document") {
-                        beginImport(into: nil)
-                    }
-                } label: {
-                    Label("Ajouter", systemImage: "plus")
-                }
-            }
-        }
-    }
-
-    private func folderLink(
-        _ folder: LibraryDestination, title: String, details: String?, cover: Data? = nil, tint: Color
-    ) -> some View {
-        NavigationLink(value: folder) {
-            LibraryTile(title: title, details: details, cover: cover, symbol: "folder.fill", tint: tint)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func tileGrid(@ViewBuilder content: () -> some View) -> some View {
-        ScrollView {
-            LazyVGrid(columns: Self.columns, spacing: 16, content: content)
-                .padding(24)
-        }
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     }
 
     @ViewBuilder
     private func destinationView(_ destination: LibraryDestination) -> some View {
         switch destination {
-        case .samples:
-            tileGrid {
-                ForEach(Self.samples) { sample in
-                    Button {
-                        openSample(sample)
-                    } label: {
-                        LibraryTile(title: sample.title, details: sample.details, tint: .teal)
-                    }
-                    .buttonStyle(.plain)
+        case .folder(.samples):
+            collection(of: .samples)
+                .navigationTitle("Exemples")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) { displayMenu(for: .samples) }
                 }
-            }
-            .navigationTitle("Exemples")
-        case .ungrouped:
-            scoreGrid(title: "Sans dossier", group: nil)
-        case .group(let id):
+        case .folder(.group(let id)):
             if let group = groups.first(where: { $0.persistentModelID == id }) {
-                scoreGrid(title: group.name, group: group)
+                scoreList(title: group.name, group: group)
             } else {
                 ContentUnavailableView("Dossier introuvable", systemImage: "folder")
             }
+        case .folder:
+            scoreList(title: "Sans dossier", group: nil)
         case .score(let score):
             ScoreReaderView(title: score.title, musicXML: score.musicXML, score: score)
                 .id(score.persistentModelID)
         }
     }
 
-    private func scoreGrid(title: String, group: ScoreGroup?) -> some View {
-        let groupID = group?.persistentModelID
-        let displayedScores = scores.filter { $0.sampleID == nil && $0.group?.persistentModelID == groupID }
+    private func scoreList(title: String, group: ScoreGroup?) -> some View {
+        let folder = group.map { LibraryFolder.group($0.persistentModelID) } ?? .ungrouped
 
         return Group {
-            if displayedScores.isEmpty {
+            if scores(in: group).isEmpty {
                 ContentUnavailableView {
                     Label("Ce dossier est vide", systemImage: "folder")
                 } description: {
@@ -173,55 +142,191 @@ struct LibraryView: View {
                         .buttonStyle(.bordered)
                 }
             } else {
-                tileGrid {
-                    ForEach(displayedScores) { score in
-                        NavigationLink(value: LibraryDestination.score(score)) {
-                            LibraryTile(
-                                title: score.title, details: score.details, cover: score.cover,
-                                tint: GroupColor.color(for: group)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("Modifier la partition", systemImage: "pencil") { editing = .score(score) }
-                            if !groups.isEmpty {
-                                Menu("Déplacer", systemImage: "folder") {
-                                    ForEach(groups) { destination in
-                                        Button(destination.name, systemImage: "folder") {
-                                            score.group = destination
-                                            saveLibrary()
-                                        }
-                                        .disabled(groupID == destination.persistentModelID)
-                                    }
-                                    if groupID != nil {
-                                        Button("Sans dossier", systemImage: "folder") {
-                                            score.group = nil
-                                            saveLibrary()
-                                        }
-                                    }
-                                }
-                            }
-                            Button("Supprimer la partition", systemImage: "trash", role: .destructive) {
-                                pendingDeletion = .score(score)
-                            }
-                        }
-                    }
-                }
+                collection(of: folder)
             }
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .navigationTitle(title)
         .toolbar {
+            if let group {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Modifier le dossier", systemImage: "pencil") { editing = .group(group) }
+                }
+            }
+            ToolbarItem(placement: .primaryAction) { displayMenu(for: folder) }
             ToolbarItem(placement: .primaryAction) {
                 Button("Importer", systemImage: "plus") { beginImport(into: group) }
             }
         }
     }
 
-    private func openSample(_ sample: SampleScore) {
-        if let score = scores.first(where: { $0.sampleID == sample.id }) {
-            path.append(.score(score))
+    private func collection(of folder: LibraryFolder) -> some View {
+        LibraryCollection(
+            items: sorted(manualItems(in: folder)),
+            layout: layout,
+            onReorder: sort == .manual ? { saveOrder($0, in: folder) } : nil
+        )
+    }
+
+    private func displayMenu(for folder: LibraryFolder) -> some View {
+        Menu("Affichage", systemImage: layout == .tiles ? "square.grid.2x2" : "list.bullet") {
+            Picker("Affichage", selection: $layout) {
+                Label("Tuiles", systemImage: "square.grid.2x2").tag(LibraryLayout.tiles)
+                Label("Liste compacte", systemImage: "list.bullet").tag(LibraryLayout.compact)
+            }
+            .pickerStyle(.inline)
+            Picker("Tri", selection: $sort) {
+                Label("Mon ordre", systemImage: "hand.draw").tag(LibrarySort.manual)
+                Label("Ordre alphabétique", systemImage: "textformat").tag(LibrarySort.alphabetical)
+            }
+            .pickerStyle(.inline)
+            Button("Réorganiser…", systemImage: "arrow.up.arrow.down") {
+                sort = .manual
+                reordering = folder
+            }
+        }
+    }
+
+    // MARK: Contenu
+
+    /// Le tri alphabétique ne change que l'affichage : l'ordre choisi à la main reste enregistré.
+    private func sorted(_ items: [LibraryItem]) -> [LibraryItem] {
+        guard sort == .alphabetical else { return items }
+        return items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    private func manualItems(in folder: LibraryFolder) -> [LibraryItem] {
+        switch folder {
+        case .home: folderItems
+        case .samples: orderedSamples.map(item(for:))
+        case .ungrouped: scores(in: nil).map(item(for:))
+        case .group(let id): scores(in: groups.first { $0.persistentModelID == id }).map(item(for:))
+        }
+    }
+
+    private func scores(in group: ScoreGroup?) -> [Score] {
+        scores.filter { $0.sampleID == nil && $0.group?.persistentModelID == group?.persistentModelID }
+    }
+
+    private var folderItems: [LibraryItem] {
+        let samples = LibraryItem(
+            id: LibraryFolder.samples, title: "Exemples", details: "Partitions de démonstration",
+            symbol: "folder.fill", tint: .teal
+        ) { path.append(.folder(.samples)) }
+        let ungrouped = LibraryItem(
+            id: LibraryFolder.ungrouped, title: "Sans dossier", details: "Partitions à classer",
+            symbol: "folder.fill", tint: .secondary
+        ) { path.append(.folder(.ungrouped)) }
+
+        let all = [(samplesPosition, samples), (ungroupedPosition, ungrouped)]
+            + groups.map { ($0.position, item(for: $0)) }
+        return all.enumerated()
+            .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
+            .map(\.element.1)
+    }
+
+    private func item(for group: ScoreGroup) -> LibraryItem {
+        let folder = LibraryFolder.group(group.persistentModelID)
+        return LibraryItem(
+            id: folder, title: group.name, details: group.details, cover: group.cover,
+            symbol: "folder.fill", tint: GroupColor.color(for: group),
+            menu: AnyView(Group {
+                Button("Modifier le dossier", systemImage: "pencil") { editing = .group(group) }
+                Button("Supprimer le dossier", systemImage: "trash", role: .destructive) {
+                    pendingDeletion = .group(group)
+                }
+            })
+        ) { path.append(.folder(folder)) }
+    }
+
+    private func item(for score: Score) -> LibraryItem {
+        LibraryItem(
+            id: score.persistentModelID, title: score.title, details: score.details, cover: score.cover,
+            tint: GroupColor.color(for: score.group),
+            menu: AnyView(scoreMenu(for: score))
+        ) { path.append(.score(score)) }
+    }
+
+    @ViewBuilder
+    private func scoreMenu(for score: Score) -> some View {
+        Button("Modifier la partition", systemImage: "pencil") { editing = .score(score) }
+        if !groups.isEmpty {
+            Menu("Déplacer", systemImage: "folder") {
+                ForEach(groups) { destination in
+                    Button(destination.name, systemImage: "folder") { move(score, to: destination) }
+                        .disabled(score.group?.persistentModelID == destination.persistentModelID)
+                }
+                if score.group != nil {
+                    Button("Sans dossier", systemImage: "folder") { move(score, to: nil) }
+                }
+            }
+        }
+        Button("Supprimer la partition", systemImage: "trash", role: .destructive) {
+            pendingDeletion = .score(score)
+        }
+    }
+
+    private var orderedSamples: [SampleScore] {
+        let order = sampleOrder.split(separator: ",").map(String.init)
+        // Un exemple ajouté depuis le dernier rangement se place à la fin.
+        return Self.samples.enumerated()
+            .sorted {
+                (order.firstIndex(of: $0.element.id) ?? .max, $0.offset)
+                    < (order.firstIndex(of: $1.element.id) ?? .max, $1.offset)
+            }
+            .map(\.element)
+    }
+
+    private func item(for sample: SampleScore) -> LibraryItem {
+        let saved = scores.first { $0.sampleID == sample.id }
+        return LibraryItem(
+            id: sample.id, title: saved?.title ?? sample.title, details: saved?.details ?? sample.details,
+            cover: saved?.cover, tint: .teal,
+            menu: AnyView(Button("Modifier la partition", systemImage: "pencil") {
+                if let score = savedScore(for: sample) { editing = .score(score) }
+            })
+        ) {
+            if let score = savedScore(for: sample) { path.append(.score(score)) }
+        }
+    }
+
+    // MARK: Actions
+
+    private func saveOrder(_ items: [LibraryItem], in folder: LibraryFolder) {
+        if folder == .samples {
+            sampleOrder = items.compactMap { $0.id.base as? String }.joined(separator: ",")
             return
+        }
+        for (position, item) in items.enumerated() {
+            switch item.id.base {
+            case LibraryFolder.samples as LibraryFolder: samplesPosition = position
+            case LibraryFolder.ungrouped as LibraryFolder: ungroupedPosition = position
+            case LibraryFolder.group(let id) as LibraryFolder:
+                groups.first { $0.persistentModelID == id }?.position = position
+            case let id as PersistentIdentifier:
+                scores.first { $0.persistentModelID == id }?.position = position
+            default: break
+            }
+        }
+        saveLibrary()
+    }
+
+    private func move(_ score: Score, to group: ScoreGroup?) {
+        score.position = firstPosition(in: group)
+        score.group = group
+        saveLibrary()
+    }
+
+    /// Une partition qui arrive dans un dossier passe en tête, sans déranger l'ordre des autres.
+    private func firstPosition(in group: ScoreGroup?) -> Int {
+        (scores(in: group).map(\.position).min() ?? 1) - 1
+    }
+
+    /// Copie locale d'un exemple, créée au premier accès pour conserver ses annotations.
+    private func savedScore(for sample: SampleScore) -> Score? {
+        if let score = scores.first(where: { $0.sampleID == sample.id }) {
+            if score.details == nil { score.details = sample.details }
+            return score
         }
         do {
             guard let url = Bundle.main.url(forResource: sample.id, withExtension: "musicxml") else {
@@ -229,12 +334,12 @@ struct LibraryView: View {
             }
             let score = Score(title: sample.title, musicXML: try Data(contentsOf: url))
             score.sampleID = sample.id
+            score.details = sample.details
             modelContext.insert(score)
-            if saveLibrary() {
-                path.append(.score(score))
-            }
+            return saveLibrary() ? score : nil
         } catch {
             libraryError = error.localizedDescription
+            return nil
         }
     }
 
@@ -246,6 +351,7 @@ struct LibraryView: View {
             let group = ScoreGroup(name: title, colorName: color.rawValue)
             group.details = details
             group.cover = cover
+            group.position = ([samplesPosition, ungroupedPosition] + groups.map(\.position)).max()! + 1
             modelContext.insert(group)
         case .group(let group):
             group.name = title
@@ -284,6 +390,7 @@ struct LibraryView: View {
             let url = try result.get()
             let data = try MusicXMLImport.read(from: url)
             let score = Score(title: url.deletingPathExtension().lastPathComponent, musicXML: data)
+            score.position = firstPosition(in: importGroup)
             score.group = importGroup
             modelContext.insert(score)
             saveLibrary()
@@ -312,9 +419,7 @@ private struct SampleScore: Identifiable {
 }
 
 private enum LibraryDestination: Hashable {
-    case samples
-    case ungrouped
-    case group(PersistentIdentifier)
+    case folder(LibraryFolder)
     case score(Score)
 }
 
@@ -332,71 +437,7 @@ private enum Deletion {
     var message: String {
         switch self {
         case .group: "Ses partitions seront conservées dans « Sans dossier »."
-        case .score: "La partition et ses notes de prononciation seront effacées de cet iPad."
-        }
-    }
-}
-
-private struct LibraryTile: View {
-    let title: String
-    var details: String? = nil
-    var cover: Data? = nil
-    var symbol = "music.note"
-    let tint: Color
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 20)
-            .fill(.background)
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                GeometryReader { geometry in
-                    let artworkHeight = geometry.size.height * 0.63
-                    VStack(alignment: .leading, spacing: 0) {
-                        artwork(width: geometry.size.width, height: artworkHeight)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(title)
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(2)
-                                .layoutPriority(1)
-                            if let details {
-                                Text(details)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                            }
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    }
-                }
-            }
-            .clipShape(.rect(cornerRadius: 20))
-            .contentShape(.rect(cornerRadius: 20))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(title)
-            .accessibilityHint(details ?? "")
-    }
-
-    @ViewBuilder
-    private func artwork(width: CGFloat, height: CGFloat) -> some View {
-        if let cover, let image = UIImage(data: cover) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: width, height: height)
-                .clipped()
-                .accessibilityHidden(true)
-        } else {
-            Rectangle()
-                .fill(tint.opacity(0.14))
-                .frame(width: width, height: height)
-                .overlay {
-                    Image(systemName: symbol)
-                        .font(.system(size: min(68, height * 0.34), weight: .medium))
-                        .foregroundStyle(tint)
-                }
-                .accessibilityHidden(true)
+        case .score: "La partition et ses annotations seront effacées de cet iPad."
         }
     }
 }

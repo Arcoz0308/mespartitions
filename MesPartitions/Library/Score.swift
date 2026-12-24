@@ -10,6 +10,8 @@ final class Score {
     /// Voix mise en avant, telle que nommée par le lecteur. `nil` : toutes les voix.
     var voiceID: String?
     var group: ScoreGroup?
+    /// Place dans l'ordre choisi à la main. À égalité, la plus récente passe devant.
+    var position: Int = 0
     var sampleID: String?
     var details: String?
     @Attribute(.externalStorage) var cover: Data?
@@ -58,6 +60,8 @@ final class PageInk {
 final class ScoreGroup {
     var name: String
     var colorName: String
+    /// Place dans l'ordre choisi à la main. À égalité, l'ordre alphabétique s'applique.
+    var position: Int = 0
     var details: String?
     @Attribute(.externalStorage) var cover: Data?
 
