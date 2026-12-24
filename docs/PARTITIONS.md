@@ -21,3 +21,9 @@ Choral de Johann Sebastian Bach pour soprano, alto, ténor et basse. Le dossier 
 ## Exemple choral original
 
 `MesPartitions/Resources/Exemple.musicxml` reste disponible pour les essais avec trois et deux notes sur une même portée, un unisson, un silence, une reprise et une voyelle tenue sur plusieurs notes.
+
+Il figure aussi dans le dossier **Exemples**.
+
+## Étude de pupitres
+
+Page originale (CC0) à quatre portées, avec triolets, accords chiffrés et une syllabe par note. Elle reproduit la densité d’une page de chœur A4 courante et sert de gabarit pour régler la mise en page. `python3 Tools/generer_etude.py MesPartitions/Resources/EtudePupitres.musicxml` la régénère.

@@ -4,8 +4,16 @@
 
 - `MesPartitions/Library` contient l’accueil, l’import via Fichiers et les modèles SwiftData `Score` et `ScoreGroup`. L’import vérifie qu’il s’agit d’un MusicXML `score-partwise` contenant des mesures. SwiftData conserve localement le document d’origine, son titre, son groupe éventuel et la fiche de prononciation. Le titre d’un import reprend le nom du fichier.
 - `MesPartitions/Reader/ScoreReaderView.swift` relie l’interface SwiftUI à une `WKWebView`. Swift transmet les données à JavaScript avec des arguments structurés. Le lecteur reçoit le XML comme document et les dépendances sont chargées depuis le bundle.
-- `MesPartitions/Resources/Renderer` contient le rendu SVG, OpenSheetMusicDisplay **2.3.0** et ses avis de licence. La largeur de gravure reste fixe. L’affichage ajuste la page A4 entière à la largeur et à la hauteur disponibles sans demander une nouvelle gravure. Le projet utilise les sauts MusicXML quand ils sont fournis, et OSMD peut calculer des sauts supplémentaires selon la place disponible.
+- `MesPartitions/Resources/Renderer` contient le rendu SVG, OpenSheetMusicDisplay **2.3.0** et ses avis de licence. La largeur de gravure se déduit de la taille de portée et des marges du MusicXML. Les marges d’imprimante sont remplacées par une marge fine, pour que la musique garde à l’écran une taille proche du papier. L’affichage ajuste la page A4 entière à la largeur et à la hauteur disponibles sans demander une nouvelle gravure. Le projet utilise les sauts MusicXML quand ils sont fournis, et OSMD peut calculer des sauts supplémentaires selon la place disponible.
 - L’annotation de prononciation est une chaîne éditable et sauvegardée avec `Score`. Au premier accès au choral du dossier **Exemples**, l’app en crée une copie locale pour que le lecteur puisse conserver ses annotations.
+
+## Mise en avant d’une voix
+
+- `voices.js` contient la règle musicale, sans DOM ni OSMD. À chaque attaque, il range les notes et les silences d’une portée du plus aigu au plus grave, que les pupitres soient écrits en accord ou en voix MusicXML séparées, puis attribue un emplacement à chaque pupitre. Un silence écrit reste un silence. Une voix absente vaut unisson.
+- `reader.js` lit la partition gravée par OSMD, propose les voix à Swift, grise les autres éléments SVG et trace le guide. Il ne relance pas la gravure.
+- Une voix est identifiée par `portée:pupitre/nombre de pupitres`, par exemple `1:0/2`. `Score` conserve ce choix et l’état du guide.
+- Si la portée choisie n’a pas de paroles dans un système, celles de la portée la plus proche restent nettes.
+- Au-delà de trois notes simultanées, l’attribution est une approximation à vérifier sur une partition réelle.
 
 ## Pour les jalons suivants
 

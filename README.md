@@ -1,14 +1,16 @@
 # Mes Partitions
 
-Lecteur de partitions chorales pour iPad, conçu pour la répétition hors ligne. La page garde une présentation proche du papier. À terme, le lecteur fait ressortir ta voix et te permet de suivre son contour sans perdre les paroles ni les autres pupitres.
+Lecteur de partitions chorales pour iPad, conçu pour la répétition hors ligne. La page garde une présentation proche du papier. Le lecteur fait ressortir ta voix et te permet de suivre son contour sans perdre les paroles ni les autres pupitres.
 
 ## État du projet
 
-Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient quatre partitions SATB, dont trois avec les paroles sous les notes.
+Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient quatre partitions SATB libres et deux pages originales : une étude à quatre portées et un extrait où ténor, baryton et basse partagent la même portée.
 
-Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile ou de déplacer un morceau. Le lecteur affiche des pages A4 portrait et permet d’enregistrer des notes de prononciation.
+Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier, et permet d’enregistrer des notes de prononciation.
 
-La sélection de voix, les guides, les annotations au stylet et les sauts musicaux sont décrits dans le plan.
+Le menu **Ma voix** met un pupitre en avant : ses notes restent noires, les autres passent en gris et un guide bleu, désactivable, relie ses notes. Le choix est mémorisé pour chaque morceau.
+
+Les annotations au stylet et les sauts musicaux sont décrits dans le plan.
 
 ## Lancer l’app
 
@@ -18,6 +20,14 @@ La sélection de voix, les guides, les annotations au stylet et les sauts musica
 4. Pour ton iPad, sélectionne-le comme destination, puis choisis ton équipe dans **Signing & Capabilities**. Adapte l’identifiant `com.mespartitions.reader` dans `App.xcconfig` si Xcode te le demande.
 
 Le moteur de rendu est inclus dans le projet. Xcode suffit pour compiler. Pour essayer le flux complet, importe `MesPartitions/Resources/Exemple.musicxml` depuis Fichiers, ouvre la copie importée, ajoute une note dans **Prononciation**, ferme la partition puis rouvre-la.
+
+## Tests
+
+La règle d’attribution des notes aux pupitres se teste avec Node, sans dépendance :
+
+```bash
+node --test Tests/
+```
 
 ## Documentation
 
