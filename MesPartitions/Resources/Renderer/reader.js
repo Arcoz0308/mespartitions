@@ -4,6 +4,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const TICKS = 20160; // par ronde : divisible par les triolets, quintolets et septolets
 const PAGE_MARGIN = 5; // en interlignes ; 1 interligne = 10 dixièmes MusicXML = 10 px gravés
 const DEFAULT_MUSIC_WIDTH = 1420; // portée de 4,8 mm sur 170 mm de musique
+const GUIDE_GAP = 4; // espace laissé entre une tête de note et le guide
 
 const score = document.getElementById('score');
 let display;
@@ -242,50 +243,47 @@ function noteHead(graphical) {
 
 // MARK: Guide
 
+/** Un trait par intervalle, coloré selon le sens : `is-rising`, `is-falling` ou neutre. */
 function drawGuide(line) {
-  let run = [];
   let previous = null;
-  const finish = () => {
-    if (run.length > 1) appendGuide(run);
-    run = [];
-  };
   for (const item of line) {
     const head = item.note && noteHead(item.note.graphical);
     if (!head) {
-      finish();
       previous = null;
       continue;
     }
-    if (!item.joined || previous?.entry.system !== item.entry.system) finish();
     const box = head.getBBox();
-    run.push({ svg: head.ownerSVGElement, x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    previous = item;
+    const point = {
+      svg: head.ownerSVGElement,
+      system: item.entry.system,
+      pitch: item.note.pitch,
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      clearance: box.width / 2 + GUIDE_GAP
+    };
+    if (item.joined && previous?.system === point.system) appendGuide(previous, point);
+    previous = point;
   }
-  finish();
 }
 
-function appendGuide(points) {
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('class', 'voice-guide');
-  path.setAttribute('d', smoothPath(points));
-  points[0].svg.prepend(path);
-}
-
-/** Courbe qui passe par chaque tête sans jamais dépasser la hauteur des notes voisines. */
-function smoothPath(points) {
-  const slopes = points.slice(1).map((point, i) => (point.y - points[i].y) / Math.max(1, point.x - points[i].x));
-  const tangents = points.map((_, i) => {
-    const before = slopes[i - 1];
-    const after = slopes[i];
-    if (before === undefined || after === undefined || before * after <= 0) return 0;
-    return 2 * before * after / (before + after);
+/** Le trait s'arrête avant chaque tête, pour ne jamais passer dessous. */
+function appendGuide(from, to) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (length <= from.clearance + to.clearance) return;
+  const along = distance => ({
+    x: from.x + (to.x - from.x) * distance / length,
+    y: from.y + (to.y - from.y) * distance / length
   });
-  const round = value => Math.round(value * 10) / 10;
-  return points.reduce((d, point, i) => {
-    if (i === 0) return `M${round(point.x)} ${round(point.y)}`;
-    const from = points[i - 1];
-    const third = (point.x - from.x) / 3;
-    return `${d}C${round(from.x + third)} ${round(from.y + tangents[i - 1] * third)} `
-      + `${round(point.x - third)} ${round(point.y - tangents[i] * third)} ${round(point.x)} ${round(point.y)}`;
-  }, '');
+  const start = along(from.clearance);
+  const end = along(length - to.clearance);
+
+  const segment = document.createElementNS(SVG_NS, 'line');
+  segment.classList.add('voice-guide');
+  if (to.pitch > from.pitch) segment.classList.add('is-rising');
+  if (to.pitch < from.pitch) segment.classList.add('is-falling');
+  segment.setAttribute('x1', start.x);
+  segment.setAttribute('y1', start.y);
+  segment.setAttribute('x2', end.x);
+  segment.setAttribute('y2', end.y);
+  from.svg.prepend(segment);
 }
