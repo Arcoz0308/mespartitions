@@ -21,6 +21,7 @@ struct LibraryView: View {
         SampleScore(id: "AmazingGrace", title: "Amazing Grace", details: "SATB · Paroles en anglais"),
         SampleScore(id: "StilleNacht", title: "Stille Nacht", details: "SATB · Paroles en allemand"),
         SampleScore(id: "OComeAllYeFaithful", title: "O Come, All Ye Faithful", details: "SATB · Paroles en anglais"),
+        SampleScore(id: "Hallelujah", title: "Hallelujah #1", details: "Mark Feezell · SATB · Quatre pages"),
         SampleScore(id: "EtudePupitres", title: "Étude de pupitres", details: "Quatre portées · Triolets"),
         SampleScore(id: "Exemple", title: "Exemple choral", details: "Ténor, baryton et basse sur une portée")
     ]

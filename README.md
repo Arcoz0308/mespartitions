@@ -4,7 +4,7 @@ Lecteur de partitions chorales pour iPad, conçu pour la répétition hors ligne
 
 ## État du projet
 
-Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient quatre partitions SATB libres et deux pages originales : une étude à quatre portées et un extrait où ténor, baryton et basse partagent la même portée.
+Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient cinq partitions SATB libres et deux pages originales : une étude à quatre portées et un extrait où ténor, baryton et basse partagent la même portée.
 
 Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier, et permet d’enregistrer des notes de prononciation.
 

@@ -18,6 +18,12 @@ Choral de Johann Sebastian Bach pour soprano, alto, ténor et basse. Le dossier 
 - Le fichier a été converti en MusicXML avec quatre portées séparées. Les 230 notes encodées ont été comparées aux données du corpus pour chaque voix, mesure, hauteur et durée. Les liaisons, points d’orgue et la barre de reprise sont repris du fichier MuseScore.
 - Le fichier source du corpus contient les notes seules. Cette démo sert à tester la séparation visuelle des voix.
 
+## Hallelujah #1
+
+Chœur SATB de Mark Feezell (2004), dédié au domaine public par son auteur en 2024 ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). C’est un export MuseScore non modifié : quatre portées, quatre pages, nuances, articulations et divisions ponctuelles des sopranos et des basses.
+
+[Page de l’auteur](https://drfeezell.com/hallelujah-1-2003-choir/) · [Fichier MusicXML](https://github.com/ChurchApps/WorshipCommonsContent/blob/06610311f8edfef89f63549a217ee1b6cb4bf283/songs/en/hallelujah-no-1-p03wKSOvnvN/sources/score.musicxml)
+
 ## Exemple choral original
 
 `MesPartitions/Resources/Exemple.musicxml` reste disponible pour les essais avec trois et deux notes sur une même portée, un unisson, un silence, une reprise et une voyelle tenue sur plusieurs notes.
