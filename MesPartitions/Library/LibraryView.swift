@@ -22,7 +22,7 @@ struct LibraryView: View {
         SampleScore(id: "OComeAllYeFaithful", title: "O Come, All Ye Faithful", details: "SATB · Paroles en anglais")
     ]
     private static let allowedTypes: [UTType] = [
-        UTType(filenameExtension: "musicxml", conformingTo: .xml) ?? .xml,
+        UTType(importedAs: "com.recordare.musicxml.uncompressed", conformingTo: .xml),
         .xml
     ]
     private static let columns = [
