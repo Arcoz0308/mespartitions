@@ -275,7 +275,7 @@ private struct PronunciationEditor: View {
     }
 }
 
-private extension View {
+extension View {
     func saveErrorAlert(_ message: Binding<String?>) -> some View {
         alert(
             "Annotation non enregistrée",

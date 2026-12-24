@@ -1,3 +1,4 @@
+import PencilKit
 import SwiftData
 import SwiftUI
 
@@ -26,6 +27,7 @@ struct ScoreReaderView: View {
     @AppStorage("showsMeasureNumbers") private var showsMeasureNumbers = false
     @State private var reader = ReaderController()
     @State private var isShowingMarks = false
+    @State private var inkError: String?
 
     var body: some View {
         Group {
@@ -39,8 +41,11 @@ struct ScoreReaderView: View {
                         guideStyle: guideStyle,
                         showsMeasureNumbers: showsMeasureNumbers,
                         marks: displayedMarks
-                    )
+                    ),
+                    loadDrawings: loadDrawings,
+                    onDraw: { page, drawing in save(drawing, onPage: page) }
                 )
+                .ignoresSafeArea(.keyboard)
                 .opacity(reader.loadError == nil ? 1 : 0)
                 .overlay {
                     if let loadError = reader.loadError {
@@ -60,6 +65,7 @@ struct ScoreReaderView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .background { pedalShortcuts }
+        .saveErrorAlert($inkError)
         .sheet(item: $reader.markRequest) { request in
             if let score {
                 NavigationStack {
@@ -84,6 +90,10 @@ struct ScoreReaderView: View {
             }
             if let score {
                 ToolbarItem(placement: .primaryAction) {
+                    Toggle("Annoter", systemImage: "pencil.tip.crop.circle", isOn: $reader.isAnnotating)
+                        .disabled(reader.measures.isEmpty)
+                }
+                ToolbarItem(placement: .primaryAction) {
                     voiceMenu(for: score)
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -103,6 +113,28 @@ struct ScoreReaderView: View {
         (score?.marks ?? [])
             .sorted { ($0.measure, $0.id.uuidString) < ($1.measure, $1.id.uuidString) }
             .map { DisplayedMark(id: $0.id, measure: $0.measure, text: $0.text, destination: $0.destination) }
+    }
+
+    private func loadDrawings() -> [Int: PKDrawing] {
+        let pages = (score?.ink ?? []).compactMap { ink in
+            (try? PKDrawing(data: ink.drawing)).map { (ink.page, $0) }
+        }
+        return Dictionary(pages) { first, _ in first }
+    }
+
+    private func save(_ drawing: PKDrawing, onPage page: Int) {
+        guard let score else { return }
+        let data = drawing.dataRepresentation()
+        if let ink = score.ink.first(where: { $0.page == page }) {
+            ink.drawing = data
+        } else {
+            score.ink.append(PageInk(page: page, drawing: data))
+        }
+        do {
+            try modelContext.save()
+        } catch {
+            inkError = error.localizedDescription
+        }
     }
 
     @ViewBuilder

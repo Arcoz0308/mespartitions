@@ -14,6 +14,7 @@ final class Score {
     var details: String?
     @Attribute(.externalStorage) var cover: Data?
     @Relationship(deleteRule: .cascade, inverse: \ScoreMark.score) var marks: [ScoreMark] = []
+    @Relationship(deleteRule: .cascade, inverse: \PageInk.score) var ink: [PageInk] = []
 
     init(title: String, musicXML: Data) {
         self.title = title
@@ -37,6 +38,19 @@ final class ScoreMark {
         self.measure = measure
         self.text = text
         self.destination = destination
+    }
+}
+
+/// Encre d'une page, au format `PKDrawing`. Voir `InkLayer` pour l'unité des coordonnées.
+@Model
+final class PageInk {
+    var page: Int
+    @Attribute(.externalStorage) var drawing: Data
+    var score: Score?
+
+    init(page: Int, drawing: Data) {
+        self.page = page
+        self.drawing = drawing
     }
 }
 

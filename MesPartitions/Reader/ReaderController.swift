@@ -1,4 +1,5 @@
 import Observation
+import PencilKit
 import SwiftUI
 import WebKit
 
@@ -48,9 +49,13 @@ struct ScorePageView: UIViewRepresentable {
     let title: String
     let musicXML: Data
     let display: ReaderDisplay
+    let loadDrawings: () -> [Int: PKDrawing]
+    let onDraw: (Int, PKDrawing) -> Void
 
     func makeUIView(context: Context) -> WKWebView {
-        reader.open(title: title, musicXML: musicXML, display: display)
+        let webView = reader.open(title: title, musicXML: musicXML, display: display)
+        reader.addInk(loadDrawings(), onChange: onDraw)
+        return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
@@ -65,12 +70,18 @@ final class ReaderController: NSObject {
     private(set) var voices: [ScoreVoice] = []
     private(set) var measures: [ScoreMeasure] = []
     private(set) var pageCount = 0
-    private(set) var page = 0
+    private(set) var page = 0 {
+        didSet { ink?.show(page: page) }
+    }
     private(set) var isLoading = true
     private(set) var loadError: String?
     var markRequest: MarkRequest?
+    var isAnnotating = false {
+        didSet { ink?.setActive(isAnnotating) }
+    }
 
     @ObservationIgnored private var webView: WKWebView?
+    @ObservationIgnored private var ink: InkLayer?
     @ObservationIgnored private var title = ""
     @ObservationIgnored private var musicXML = Data()
     @ObservationIgnored private var display = ReaderDisplay()
@@ -100,6 +111,11 @@ final class ReaderController: NSObject {
             Task { fail(CocoaError(.fileNoSuchFile)) }
         }
         return webView
+    }
+
+    func addInk(_ drawings: [Int: PKDrawing], onChange: @escaping (Int, PKDrawing) -> Void) {
+        guard let scrollView = webView?.scrollView else { return }
+        ink = InkLayer(scrollView: scrollView, drawings: drawings, onChange: onChange)
     }
 
     /// Avant la fin du rendu, le choix est retenu puis appliqué avec la première page.
@@ -149,6 +165,7 @@ final class ReaderController: NSObject {
         voices = rendering.voices
         measures = rendering.measures
         pageCount = rendering.pages.count
+        ink?.setPageFrames(rendering.pages.map(\.rect))
         isLoading = false
     }
 
@@ -201,8 +218,9 @@ final class ReaderController: NSObject {
         }
     }
 
-    fileprivate func layoutDidChange() {
+    fileprivate func layoutDidChange(_ frames: [CGRect]) {
         alignPage(animated: false)
+        ink?.setPageFrames(frames)
     }
 
     private var isZoomed: Bool {
@@ -220,11 +238,15 @@ final class ReaderController: NSObject {
     // MARK: Gestes
 
     private func addGestures(to webView: WKWebView) {
+        // Le doigt navigue, le Pencil écrit.
+        let fingers = [UITouch.TouchType.direct, .indirectPointer].map { NSNumber(value: $0.rawValue) }
         let tap = UITapGestureRecognizer(target: self, action: #selector(didTap))
         tap.delegate = self
+        tap.allowedTouchTypes = fingers
         webView.addGestureRecognizer(tap)
         let press = UILongPressGestureRecognizer(target: self, action: #selector(didLongPress))
         press.delegate = self
+        press.allowedTouchTypes = fingers
         webView.addGestureRecognizer(press)
     }
 
@@ -233,20 +255,25 @@ final class ReaderController: NSObject {
         var measure: Int?
     }
 
-    private func item(under gesture: UIGestureRecognizer) async -> TouchedItem? {
-        guard let scrollView = webView?.scrollView else { return nil }
+    /// À lire dès l'action du geste : sa position n'est plus fiable une fois qu'il est terminé.
+    private func pagePoint(of gesture: UIGestureRecognizer) -> CGPoint {
+        guard let scrollView = webView?.scrollView else { return .zero }
         let point = gesture.location(in: scrollView)
-        let zoom = scrollView.zoomScale
+        return CGPoint(x: point.x / scrollView.zoomScale, y: point.y / scrollView.zoomScale)
+    }
+
+    private func item(at point: CGPoint) async -> TouchedItem? {
         let result = try? await call(
-            "return JSON.stringify(window.itemAt(x, y));", ["x": point.x / zoom, "y": point.y / zoom]
+            "return JSON.stringify(window.itemAt(x, y));", ["x": point.x, "y": point.y]
         )
         return try? JSONDecoder().decode(TouchedItem.self, from: Data((result as? String ?? "").utf8))
     }
 
     @objc private func didLongPress(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, !isLoading else { return }
+        guard press.state == .began, !isLoading, !isAnnotating else { return }
+        let point = pagePoint(of: press)
         Task {
-            guard let item = await item(under: press) else { return }
+            guard let item = await item(at: point) else { return }
             if let id = item.mark {
                 markRequest = .edit(id)
             } else if let measure = item.measure {
@@ -259,10 +286,12 @@ final class ReaderController: NSObject {
     }
 
     @objc private func didTap(_ tap: UITapGestureRecognizer) {
-        guard let webView, !isLoading else { return }
+        // Pendant l'annotation, la paume posée sur l'écran ne doit rien déclencher.
+        guard let webView, !isLoading, !isAnnotating else { return }
         let x = tap.location(in: webView).x
+        let point = pagePoint(of: tap)
         Task {
-            if let id = await item(under: tap)?.mark, let mark = display.marks.first(where: { $0.id == id }) {
+            if let id = await item(at: point)?.mark, let mark = display.marks.first(where: { $0.id == id }) {
                 if let destination = mark.destination {
                     go(toMeasure: destination)
                 } else {
@@ -297,10 +326,12 @@ extension ReaderController: UIScrollViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         // Seul le doigt change la page ici : une rotation déplace aussi le contenu.
         if scrollView.isTracking || scrollView.isDecelerating { readPage(from: scrollView) }
+        ink?.layout()
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         scrollView.isPagingEnabled = !isZoomed
+        ink?.layout()
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
@@ -343,7 +374,10 @@ private final class LayoutMessages: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        reader?.layoutDidChange()
+        let frames = (message.body as? [[String: Double]] ?? []).map {
+            CGRect(x: $0["x"] ?? 0, y: $0["y"] ?? 0, width: $0["width"] ?? 0, height: $0["height"] ?? 0)
+        }
+        reader?.layoutDidChange(frames)
     }
 }
 
