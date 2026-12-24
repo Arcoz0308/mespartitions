@@ -80,6 +80,9 @@ final class ReaderController: NSObject {
         didSet { ink?.setActive(isAnnotating) }
     }
 
+    /// Pendant l'écoute, toucher une mesure y place la lecture.
+    @ObservationIgnored var onMeasureTap: ((Int) -> Void)?
+
     @ObservationIgnored private var webView: WKWebView?
     @ObservationIgnored private var ink: InkLayer?
     @ObservationIgnored private var title = ""
@@ -218,6 +221,28 @@ final class ReaderController: NSObject {
         }
     }
 
+    // MARK: Écoute
+
+    func playback(of voiceID: String?) async throws -> VoicePlayback {
+        let result = try await call(
+            "return JSON.stringify(window.playback(voice));", ["voice": voiceID ?? NSNull()]
+        )
+        return try JSONDecoder().decode(VoicePlayback.self, from: Data((result as? String ?? "").utf8))
+    }
+
+    /// Teinte la mesure jouée et tourne la page quand la musique en change.
+    func follow(_ index: Int?, after previous: Int?) {
+        Task { _ = try? await call("window.showPlaying(index);", ["index": index ?? NSNull()]) }
+        guard let index, measures.indices.contains(index) else { return }
+        let target = measures[index].page
+        if let previous, measures.indices.contains(previous), measures[previous].page == target { return }
+        go(toPage: target)
+    }
+
+    var firstVisibleMeasure: Int {
+        measures.firstIndex { $0.page == page } ?? 0
+    }
+
     fileprivate func layoutDidChange(_ frames: [CGRect]) {
         alignPage(animated: false)
         ink?.setPageFrames(frames)
@@ -291,12 +316,15 @@ final class ReaderController: NSObject {
         let x = tap.location(in: webView).x
         let point = pagePoint(of: tap)
         Task {
-            if let id = await item(at: point)?.mark, let mark = display.marks.first(where: { $0.id == id }) {
+            let item = await item(at: point)
+            if let id = item?.mark, let mark = display.marks.first(where: { $0.id == id }) {
                 if let destination = mark.destination {
                     go(toMeasure: destination)
                 } else {
                     markRequest = .edit(id)
                 }
+            } else if let onMeasureTap, let measure = item?.measure {
+                onMeasureTap(measure)
             } else if !isZoomed {
                 turnPage(atEdge: x, width: webView.bounds.width)
             }

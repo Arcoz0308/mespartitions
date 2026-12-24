@@ -82,6 +82,11 @@ body {
   animation: measure-flash 1.8s ease-out;
 }
 
+.measure-playing {
+  fill: #0067d6;
+  opacity: 0.1;
+}
+
 @keyframes measure-flash {
   0%, 40% { opacity: 0.45; }
   100% { opacity: 0; }

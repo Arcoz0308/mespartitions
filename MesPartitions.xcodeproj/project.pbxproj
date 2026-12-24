@@ -23,6 +23,7 @@
 		100000000000000000000024 /* ScoreMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* ScoreMarks.swift */; };
 		100000000000000000000025 /* InkLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000025 /* InkLayer.swift */; };
 		100000000000000000000026 /* LibraryCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000026 /* LibraryCollection.swift */; };
+		100000000000000000000027 /* VoicePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000027 /* VoicePlayer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +46,7 @@
 		200000000000000000000024 /* ScoreMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreMarks.swift; sourceTree = "<group>"; };
 		200000000000000000000025 /* InkLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkLayer.swift; sourceTree = "<group>"; };
 		200000000000000000000026 /* LibraryCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCollection.swift; sourceTree = "<group>"; };
+		200000000000000000000027 /* VoicePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePlayer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,7 +78,7 @@
 		};
 		400000000000000000000004 /* Reader */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000005 /* ScoreReaderView.swift */, 200000000000000000000023 /* ReaderController.swift */, 200000000000000000000024 /* ScoreMarks.swift */, 200000000000000000000025 /* InkLayer.swift */);
+			children = (200000000000000000000005 /* ScoreReaderView.swift */, 200000000000000000000023 /* ReaderController.swift */, 200000000000000000000024 /* ScoreMarks.swift */, 200000000000000000000025 /* InkLayer.swift */, 200000000000000000000027 /* VoicePlayer.swift */);
 			path = Reader;
 			sourceTree = "<group>";
 		};
@@ -146,6 +148,7 @@
 				100000000000000000000002 /* Score.swift in Sources */,
 				100000000000000000000003 /* MusicXMLImport.swift in Sources */,
 				100000000000000000000004 /* LibraryView.swift in Sources */,
+				100000000000000000000027 /* VoicePlayer.swift in Sources */,
 				100000000000000000000026 /* LibraryCollection.swift in Sources */,
 				100000000000000000000005 /* ScoreReaderView.swift in Sources */,
 				100000000000000000000023 /* ReaderController.swift in Sources */,

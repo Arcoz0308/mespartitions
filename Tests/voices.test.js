@@ -53,3 +53,25 @@ test('noms des pupitres', () => {
   assert.deepEqual(Voices.roleNames('Soprano', 'G', 2), ['Soprano 1', 'Soprano 2']);
   assert.deepEqual(Voices.roleNames('Alto', 'G', 1), ['Alto']);
 });
+
+test('écoute : tempo, liaisons et silences', () => {
+  const tied = at(1, 4, 6, 60);
+  tied.notes[0].tied = true;
+  const line = Voices.line([at(1, 0, 2, 60), at(1, 2, 4, 60), tied, at(1, 6, 8), at(1, 8, 12, 64)], 0, 1);
+  const bars = [{ start: 0, end: 4, bpm: 60 }, { start: 4, end: 8, bpm: 120 }, { start: 8, end: 12, bpm: 120 }];
+  assert.deepEqual(Voices.playback([line], bars, 4), {
+    notes: [
+      { pitch: 60, start: 0, duration: 2 },
+      { pitch: 60, start: 2, duration: 3 },
+      { pitch: 64, start: 6, duration: 2 }
+    ],
+    starts: [0, 4, 6],
+    duration: 8
+  });
+});
+
+test('écoute : l’unisson de deux pupitres ne sonne qu’une fois', () => {
+  const entries = [at(1, 0, 4, 60)];
+  const lines = [Voices.line(entries, 0, 2), Voices.line(entries, 1, 2)];
+  assert.equal(Voices.playback(lines, [{ start: 0, end: 4, bpm: 60 }], 4).notes.length, 1);
+});

@@ -108,7 +108,55 @@ const Voices = (() => {
     return result;
   }
 
-  return { line, maximumSlots, roleNames, slotIndex };
+  /**
+   * Notes à jouer, en secondes. `bars` décrit chaque mesure : { start, end, bpm },
+   * où `whole` est la durée d'une ronde et `bpm` compte des noires.
+   */
+  function playback(lines, bars, whole) {
+    let elapsed = 0;
+    const timed = bars.map(bar => {
+      const seconds = 240 / bar.bpm / whole;
+      const from = elapsed;
+      elapsed += (bar.end - bar.start) * seconds;
+      return { ...bar, from, seconds };
+    });
+    const at = time => {
+      const bar = timed.findLast(candidate => candidate.start <= time) ?? timed[0];
+      return bar.from + (time - bar.start) * bar.seconds;
+    };
+
+    const notes = [];
+    const played = new Set();
+    for (const items of lines) {
+      let last = null;
+      items.forEach(({ entry, note }, index) => {
+        if (!note) {
+          last = null;
+          return;
+        }
+        // La ligne peut passer à une autre note avant la fin de celle-ci.
+        const next = items[index + 1]?.entry.start ?? Infinity;
+        const end = Math.min(entry.end, next);
+        if (note.tied && last?.pitch === note.pitch && last.end === entry.start) {
+          last.end = end;
+          return;
+        }
+        last = { pitch: note.pitch, start: entry.start, end };
+        notes.push(last);
+      });
+    }
+    return {
+      // Deux pupitres à l'unisson ne font sonner la note qu'une fois.
+      notes: notes.filter(({ pitch, start, end }) => {
+        const key = `${pitch}/${start}/${end}`;
+        return !played.has(key) && played.add(key);
+      }).map(({ pitch, start, end }) => ({ pitch, start: at(start), duration: at(end) - at(start) })),
+      starts: timed.map(bar => bar.from),
+      duration: elapsed
+    };
+  }
+
+  return { line, maximumSlots, playback, roleNames, slotIndex };
 })();
 
 if (typeof module !== 'undefined') module.exports = Voices;

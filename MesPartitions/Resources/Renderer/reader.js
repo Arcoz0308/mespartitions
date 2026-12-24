@@ -4,6 +4,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const TICKS = 20160; // par ronde : divisible par les triolets, quintolets et septolets
 const PAGE_MARGIN = 5; // en interlignes ; 1 interligne = 10 dixièmes MusicXML = 10 px gravés
 const DEFAULT_MUSIC_WIDTH = 1420; // portée de 4,8 mm sur 170 mm de musique
+const DEFAULT_TEMPO = 90; // noires par minute, si la partition n'indique rien
 const GUIDE_GAP = 4; // espace laissé entre une tête de note et le guide
 
 const score = document.getElementById('score');
@@ -78,17 +79,36 @@ window.revealMeasure = index => {
   const measure = measures[index];
   if (!measure) return null;
   score.querySelectorAll('.measure-flash').forEach(element => element.remove());
-  const flash = svgElement('rect', {
-    class: 'measure-flash',
-    x: measure.x - 4,
-    y: measure.top - 14,
-    width: measure.width + 8,
-    height: measure.bottom - measure.top + 28,
-    rx: 10
-  });
+  const flash = measureFrame(measure, 'measure-flash');
   flash.addEventListener('animationend', () => flash.remove());
   measure.svg.prepend(flash);
   return documentFrame(flash);
+};
+
+/** Notes d'une voix et début des mesures, en secondes. `id` nul : toutes les voix. */
+window.playback = id => {
+  const chosen = staves.flatMap(staff => staff.roles.map((role, index) => ({ staff, role, index })))
+    .filter(item => id === null || item.role.id === id);
+  const sheet = display.Sheet;
+  const bars = sheet.SourceMeasures.map(measure => ({
+    start: Math.round(measure.AbsoluteTimestamp.RealValue * TICKS),
+    end: Math.round((measure.AbsoluteTimestamp.RealValue + measure.Duration.RealValue) * TICKS),
+    bpm: (sheet.HasBPMInfo && measure.TempoInBPM) || DEFAULT_TEMPO
+  }));
+  const lines = chosen.map(({ staff, index }) => Voices.line(staff.entries, index, staff.roles.length));
+  const { notes, starts, duration } = Voices.playback(lines, bars, TICKS);
+  return {
+    notes: notes.map(note => ({ ...note, pitch: note.pitch + 12 })), // OSMD place le do du milieu à 48
+    measures: measures.map(measure => starts[measure.source]),
+    duration
+  };
+};
+
+/** Teinte la mesure en cours d'écoute. `index` nul : aucune. */
+window.showPlaying = index => {
+  score.querySelectorAll('.measure-playing').forEach(element => element.remove());
+  const measure = measures[index];
+  if (measure) measure.svg.prepend(measureFrame(measure, 'measure-playing'));
 };
 
 /** Position des pages, renvoyée à Swift à chaque changement de taille de l'écran. */
@@ -223,7 +243,11 @@ function readEntry(voiceEntry, staffEntry, measure) {
     end: start + Math.round(length * TICKS),
     notes: graphicalNotes
       .filter(note => !note.sourceNote.isRest())
-      .map(note => ({ pitch: note.sourceNote.halfTone, graphical: note })),
+      .map(note => ({
+        pitch: note.sourceNote.halfTone,
+        tied: Boolean(note.sourceNote.NoteTie) && note.sourceNote.NoteTie.StartNote !== note.sourceNote,
+        graphical: note
+      })),
     graphicalNotes,
     lyrics: staffEntry.LyricsEntries
       .filter(lyric => lyric.LyricsEntry.Parent === source)
@@ -242,13 +266,14 @@ function pages() {
 /** Une mesure est désignée par sa position : deux mesures peuvent porter le même numéro. */
 function indexMeasures() {
   const sheets = pages();
-  return display.GraphicSheet.MeasureList.map(row => {
+  return display.GraphicSheet.MeasureList.map((row, source) => {
     const staves = row.filter(measure => measure?.ParentStaffLine && measure.getSVGGElement?.());
     if (!staves.length) return null;
     const first = staves[0];
     const box = first.PositionAndShape;
     const svg = first.getSVGGElement().ownerSVGElement;
     return {
+      source,
       number: String(first.parentSourceMeasure.getPrintedMeasureNumber()),
       page: sheets.indexOf(svg),
       svg,
@@ -259,6 +284,17 @@ function indexMeasures() {
       bottom: staves.at(-1).PositionAndShape.AbsolutePosition.y * 10 + 40
     };
   }).filter(Boolean);
+}
+
+function measureFrame(measure, name) {
+  return svgElement('rect', {
+    class: name,
+    x: measure.x - 4,
+    y: measure.top - 14,
+    width: measure.width + 8,
+    height: measure.bottom - measure.top + 28,
+    rx: 10
+  });
 }
 
 /** Bord supérieur de la musique entre deux abscisses, pour poser un texte au-dessus. */

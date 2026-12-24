@@ -10,11 +10,17 @@ Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossie
 
 Le menu **Ma voix** met un pupitre en avant : ses notes restent noires, les autres passent en gris et un guide fin relie ses notes. La voix est mémorisée pour chaque morceau. Le même menu règle le guide pour toutes les partitions : gris, couleur (bleu quand la voix monte, rouge quand elle descend) ou sans.
 
+Dans la bibliothèque :
+
+- **Modifier :** le bouton **…** d’un dossier ou d’une partition change son titre, sa description et son image. Un dossier a aussi une couleur.
+- **Affichage :** tuiles ou liste compacte, ordre choisi à la main ou alphabétique. Passer en ordre alphabétique n’efface pas l’ordre choisi, qui se modifie avec **Réorganiser…**.
+
 Dans le lecteur :
 
 - **Tourner les pages :** glisse, touche le bord gauche ou droit de l’écran, utilise les flèches en haut ou une pédale Bluetooth. Le numéro de page s’affiche entre les flèches et ouvre la liste des pages.
 - **Numéros de mesure :** le bouton **#** les affiche tous, puis les masque.
 - **Repères :** un appui long sur une mesure ajoute un rappel ou un lien vers une autre mesure. Toucher un lien mène à l’arrivée, brièvement surlignée. Le bouton **Repères** liste le tout, va à une mesure par son numéro et contient les notes de prononciation du morceau.
+- **Écouter :** le bouton piano joue ta voix, ou toutes les voix si aucune n’est choisie. La mesure en cours est teintée et la page tourne seule. Touche une mesure pour partir de là ; le tempo se règle de 50 à 120 %.
 - **Annoter :** l’Apple Pencil écrit directement sur la page. Le bouton **Annoter** affiche la palette d’outils.
 
 La détection automatique des reprises est décrite dans le plan.

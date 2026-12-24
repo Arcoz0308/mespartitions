@@ -26,6 +26,16 @@
 
 `InkLayer` pose une toile PencilKit transparente par page, pour la page affichée et ses voisines. Les traits sont enregistrés dans `PageInk` pour une page large de 1 000 points, ce qui les garde en place après zoom et rotation. Changer la mise en page gravée (marges, taille de musique, version d’OSMD) déplacerait la musique sous l’encre existante : prévoir une migration avant d’ajouter un tel réglage.
 
+## Écoute
+
+- `Voices.playback` transforme la ligne d’un pupitre en notes datées en secondes : tempo de chaque mesure, liaisons de tenue, unissons joués une fois. Sans tempo dans le fichier, la noire est à 90.
+- `VoicePlayer` calcule un son de piano (`PianoSynth`) pour toute la voix, puis le joue avec `AVAudioPlayer`. Aucune banque de sons n’est embarquée. Changer le tempo recalcule le son, sans changer la hauteur.
+- La musique est jouée dans l’ordre écrit : ni reprises, ni sauts, ni points d’orgue, ni nuances. Un changement de tempo s’applique à partir d’une mesure entière.
+
+## Ordre de la bibliothèque
+
+`position` enregistre l’ordre manuel des dossiers et des partitions. Le tri alphabétique ne change que l’affichage. Les dossiers fixes et les exemples ne sont pas des dossiers SwiftData : leur place est dans les réglages de l’app.
+
 ## Pour le jalon suivant
 
 Lire les reprises et les sauts du MusicXML, et ne créer un lien que si la destination est unique. Réutiliser l’index des mesures et l’affichage des repères.

@@ -1,3 +1,4 @@
+import AVFoundation
 import PencilKit
 import SwiftData
 import SwiftUI
@@ -26,6 +27,8 @@ struct ScoreReaderView: View {
     @AppStorage("guideStyle") private var guideStyle = GuideStyle.gray
     @AppStorage("showsMeasureNumbers") private var showsMeasureNumbers = false
     @State private var reader = ReaderController()
+    @State private var player = VoicePlayer()
+    @State private var isListening = false
     @State private var isShowingMarks = false
     @State private var inkError: String?
 
@@ -65,6 +68,38 @@ struct ScoreReaderView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .background { pedalShortcuts }
+        .overlay(alignment: .bottom) {
+            if isListening {
+                PlayerBar(
+                    player: player,
+                    voiceName: selectedVoice?.name ?? "Toutes les voix",
+                    measureNumber: player.measure.map { reader.measures[$0].number },
+                    onPlay: resume,
+                    onRestart: { player.play(from: 0) },
+                    onClose: stopListening
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: isListening)
+        .onChange(of: player.measure) { previous, measure in reader.follow(measure, after: previous) }
+        .onChange(of: score?.voiceID) { if isListening { loadVoice() } }
+        .onChange(of: reader.isAnnotating) { _, isAnnotating in if isAnnotating { stopListening() } }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { change in
+            // Écouteurs débranchés : ne pas continuer sur le haut-parleur.
+            let reason = change.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                Task { @MainActor in player.pause() }
+            }
+        }
+        .onDisappear(perform: stopListening)
+        .alert("Écoute impossible", isPresented: Binding(
+            get: { player.error != nil }, set: { if !$0 { player.error = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(player.error ?? "")
+        }
         .saveErrorAlert($inkError)
         .sheet(item: $reader.markRequest) { request in
             if let score {
@@ -88,6 +123,12 @@ struct ScoreReaderView: View {
                 Toggle("Numéros de mesure", systemImage: "number", isOn: $showsMeasureNumbers)
                     .disabled(reader.measures.isEmpty)
             }
+            ToolbarItem(placement: .primaryAction) {
+                Toggle("Écouter", systemImage: "pianokeys", isOn: Binding(
+                    get: { isListening }, set: { $0 ? startListening() : stopListening() }
+                ))
+                .disabled(reader.measures.isEmpty)
+            }
             if let score {
                 ToolbarItem(placement: .primaryAction) {
                     Toggle("Annoter", systemImage: "pencil.tip.crop.circle", isOn: $reader.isAnnotating)
@@ -108,6 +149,50 @@ struct ScoreReaderView: View {
             }
         }
     }
+
+    // MARK: Écoute
+
+    private var selectedVoice: ScoreVoice? {
+        reader.voices.first { $0.id == score?.voiceID }
+    }
+
+    private func startListening() {
+        reader.isAnnotating = false
+        isListening = true
+        reader.onMeasureTap = { player.play(from: $0) }
+        loadVoice()
+    }
+
+    private func stopListening() {
+        isListening = false
+        reader.onMeasureTap = nil
+        player.close()
+    }
+
+    private func loadVoice() {
+        let voiceID = selectedVoice?.id
+        Task {
+            do {
+                let playback = try await reader.playback(of: voiceID)
+                guard isListening, selectedVoice?.id == voiceID else { return }
+                player.load(playback, from: reader.firstVisibleMeasure)
+            } catch {
+                player.error = error.localizedDescription
+                stopListening()
+            }
+        }
+    }
+
+    /// Reprend là où la lecture s'est arrêtée, ou en haut de la page affichée si elle a changé.
+    private func resume() {
+        if let measure = player.measure, reader.measures[measure].page == reader.page {
+            player.play()
+        } else {
+            player.play(from: reader.firstVisibleMeasure)
+        }
+    }
+
+    // MARK: Annotations
 
     private var displayedMarks: [DisplayedMark] {
         (score?.marks ?? [])
@@ -170,7 +255,7 @@ struct ScoreReaderView: View {
     }
 
     private func voiceMenu(for score: Score) -> some View {
-        let selected = reader.voices.first { $0.id == score.voiceID }
+        let selected = selectedVoice
 
         return Menu {
             Picker("Ma voix", selection: Binding(
