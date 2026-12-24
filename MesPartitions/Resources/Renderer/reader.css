@@ -37,3 +37,32 @@ body {
   width: 100%;
   height: auto;
 }
+
+/* Voix choisie : ses notes restent noires, le reste passe en gris. */
+.osmd-staffline,
+.osmd-staffline * {
+  transition: opacity 200ms ease-out;
+}
+
+.osmd-staffline.is-other:not(.has-words),
+.osmd-staffline.is-other.has-words > :not(.osmd-lyrics) {
+  opacity: 0.38;
+}
+
+.osmd-staffline:not(.is-other) .is-other {
+  opacity: 0.38;
+}
+
+/* Une hampe déjà dans une note grisée ne doit pas pâlir deux fois. */
+.osmd-staffline .is-other .is-other {
+  opacity: 1;
+}
+
+.voice-guide {
+  fill: none;
+  stroke: #0a84ff;
+  stroke-opacity: 0.6;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
