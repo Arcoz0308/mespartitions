@@ -1,12 +1,5 @@
 import SwiftData
 import SwiftUI
-import WebKit
-
-/// Voix proposée par le lecteur : une portée, ou un pupitre d'une portée partagée.
-struct ScoreVoice: Identifiable, Decodable {
-    let id: String
-    let name: String
-}
 
 /// Tracé reliant les notes de la voix choisie. Les valeurs brutes sont celles de `reader.js`.
 enum GuideStyle: String, CaseIterable, Identifiable {
@@ -30,34 +23,32 @@ struct ScoreReaderView: View {
 
     @Environment(\.modelContext) private var modelContext
     @AppStorage("guideStyle") private var guideStyle = GuideStyle.gray
-    @State private var voices: [ScoreVoice] = []
-    @State private var isLoading = true
-    @State private var loadError: String?
+    @AppStorage("showsMeasureNumbers") private var showsMeasureNumbers = false
+    @State private var reader = ReaderController()
     @State private var isShowingPronunciation = false
 
     var body: some View {
         Group {
             if let musicXML {
                 ScorePageView(
+                    reader: reader,
                     title: title,
                     musicXML: musicXML,
-                    highlight: VoiceHighlight(voiceID: score?.voiceID, guideStyle: guideStyle)
-                ) { result in
-                    isLoading = false
-                    switch result {
-                    case .success(let voices): self.voices = voices
-                    case .failure(let error): loadError = error.localizedDescription
-                    }
-                }
-                .opacity(loadError == nil ? 1 : 0)
+                    display: ReaderDisplay(
+                        voiceID: score?.voiceID,
+                        guideStyle: guideStyle,
+                        showsMeasureNumbers: showsMeasureNumbers
+                    )
+                )
+                .opacity(reader.loadError == nil ? 1 : 0)
                 .overlay {
-                    if let loadError {
+                    if let loadError = reader.loadError {
                         ContentUnavailableView(
                             "Partition illisible",
                             systemImage: "exclamationmark.triangle",
                             description: Text(loadError)
                         )
-                    } else if isLoading {
+                    } else if reader.isLoading {
                         ProgressView("Chargement de la partition")
                     }
                 }
@@ -67,7 +58,15 @@ struct ScoreReaderView: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .background { pedalShortcuts }
         .toolbar {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                pageControls
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Toggle("Numéros de mesure", systemImage: "number", isOn: $showsMeasureNumbers)
+                    .disabled(reader.measures.isEmpty)
+            }
             if let score {
                 ToolbarItem(placement: .primaryAction) {
                     voiceMenu(for: score)
@@ -84,8 +83,40 @@ struct ScoreReaderView: View {
         }
     }
 
+    @ViewBuilder
+    private var pageControls: some View {
+        Button("Page précédente", systemImage: "chevron.left") { reader.turnPage(by: -1) }
+            .keyboardShortcut(.leftArrow, modifiers: [])
+            .disabled(reader.page == 0)
+        Menu {
+            Picker("Page", selection: Binding(get: { reader.page }, set: { reader.go(toPage: $0) })) {
+                ForEach(0..<reader.pageCount, id: \.self) { page in
+                    Text("Page \(page + 1)").tag(page)
+                }
+            }
+        } label: {
+            Text("\(reader.page + 1) / \(max(1, reader.pageCount))")
+                .monospacedDigit()
+        }
+        .accessibilityLabel("Page \(reader.page + 1) sur \(max(1, reader.pageCount))")
+        .disabled(reader.pageCount < 2)
+        Button("Page suivante", systemImage: "chevron.right") { reader.turnPage(by: 1) }
+            .keyboardShortcut(.rightArrow, modifiers: [])
+            .disabled(reader.page + 1 >= reader.pageCount)
+    }
+
+    /// Les pédales Bluetooth se présentent comme un clavier : flèches ou touches de page.
+    private var pedalShortcuts: some View {
+        Group {
+            Button("") { reader.turnPage(by: -1) }.keyboardShortcut(.pageUp, modifiers: [])
+            Button("") { reader.turnPage(by: 1) }.keyboardShortcut(.pageDown, modifiers: [])
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
     private func voiceMenu(for score: Score) -> some View {
-        let selected = voices.first { $0.id == score.voiceID }
+        let selected = reader.voices.first { $0.id == score.voiceID }
 
         return Menu {
             Picker("Ma voix", selection: Binding(
@@ -96,7 +127,7 @@ struct ScoreReaderView: View {
                 }
             )) {
                 Text("Toutes les voix").tag(String?.none)
-                ForEach(voices) { voice in
+                ForEach(reader.voices) { voice in
                     Text(voice.name).tag(Optional(voice.id))
                 }
             }
@@ -115,13 +146,8 @@ struct ScoreReaderView: View {
                 Text(selected?.name ?? "Ma voix")
             }
         }
-        .disabled(voices.isEmpty)
+        .disabled(reader.voices.isEmpty)
     }
-}
-
-private struct VoiceHighlight: Equatable {
-    let voiceID: String?
-    let guideStyle: GuideStyle
 }
 
 private struct PronunciationView: View {
@@ -176,116 +202,6 @@ private struct PronunciationView: View {
         } catch {
             modelContext.rollback()
             saveError = error.localizedDescription
-        }
-    }
-}
-
-private struct ScorePageView: UIViewRepresentable {
-    let title: String
-    let musicXML: Data
-    let highlight: VoiceHighlight
-    let onLoad: (Result<[ScoreVoice], Error>) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(title: title, musicXML: musicXML, highlight: highlight, onLoad: onLoad)
-    }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
-
-        if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Renderer") {
-            webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
-        } else {
-            Task { @MainActor in
-                onLoad(.failure(CocoaError(.fileNoSuchFile)))
-            }
-        }
-        return webView
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.show(highlight, in: webView)
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        let title: String
-        let musicXML: Data
-        let onLoad: (Result<[ScoreVoice], Error>) -> Void
-        private var highlight: VoiceHighlight
-        private var isRendered = false
-
-        init(
-            title: String,
-            musicXML: Data,
-            highlight: VoiceHighlight,
-            onLoad: @escaping (Result<[ScoreVoice], Error>) -> Void
-        ) {
-            self.title = title
-            self.musicXML = musicXML
-            self.highlight = highlight
-            self.onLoad = onLoad
-        }
-
-        /// Avant la fin du rendu, le choix est retenu puis appliqué avec la première page.
-        func show(_ highlight: VoiceHighlight, in webView: WKWebView) {
-            guard highlight != self.highlight else { return }
-            self.highlight = highlight
-            guard isRendered else { return }
-            Task {
-                do {
-                    try await applyHighlight(in: webView)
-                } catch {
-                    onLoad(.failure(error))
-                }
-            }
-        }
-
-        private func applyHighlight(in webView: WKWebView) async throws {
-            _ = try await webView.callAsyncJavaScript(
-                "window.selectVoice(voice, guide);",
-                arguments: ["voice": highlight.voiceID ?? NSNull(), "guide": highlight.guideStyle.rawValue],
-                in: nil,
-                contentWorld: .page
-            )
-        }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            Task {
-                do {
-                    let voices = try await webView.callAsyncJavaScript(
-                        "return JSON.stringify(await window.renderScore(base64, title));",
-                        arguments: ["base64": musicXML.base64EncodedString(), "title": title],
-                        in: nil,
-                        contentWorld: .page
-                    )
-                    let json = Data((voices as? String ?? "[]").utf8)
-                    isRendered = true
-                    try await applyHighlight(in: webView)
-                    onLoad(.success(try JSONDecoder().decode([ScoreVoice].self, from: json)))
-                } catch {
-                    onLoad(.failure(error))
-                }
-            }
-        }
-
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            onLoad(.failure(error))
-        }
-
-        func webView(
-            _ webView: WKWebView,
-            didFailProvisionalNavigation navigation: WKNavigation!,
-            withError error: Error
-        ) {
-            onLoad(.failure(error))
-        }
-
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            onLoad(.failure(CocoaError(.fileReadUnknown)))
         }
     }
 }

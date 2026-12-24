@@ -1,0 +1,260 @@
+import Observation
+import SwiftUI
+import WebKit
+
+/// Voix proposée par le lecteur : une portée, ou un pupitre d'une portée partagée.
+struct ScoreVoice: Identifiable, Decodable {
+    let id: String
+    let name: String
+}
+
+/// Mesure gravée. Sa position dans `ReaderController.measures` l'identifie, car un numéro peut se répéter.
+struct ScoreMeasure: Decodable {
+    let number: String
+    let page: Int
+}
+
+/// Réglages d'affichage appliqués à la partition sans relancer la gravure.
+struct ReaderDisplay: Equatable {
+    var voiceID: String?
+    var guideStyle = GuideStyle.gray
+    var showsMeasureNumbers = false
+}
+
+struct ScorePageView: UIViewRepresentable {
+    let reader: ReaderController
+    let title: String
+    let musicXML: Data
+    let display: ReaderDisplay
+
+    func makeUIView(context: Context) -> WKWebView {
+        reader.open(title: title, musicXML: musicXML, display: display)
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        reader.show(display)
+    }
+}
+
+/// Relie l'interface SwiftUI à la page web : chargement, pages et mesures.
+@MainActor
+@Observable
+final class ReaderController: NSObject {
+    private(set) var voices: [ScoreVoice] = []
+    private(set) var measures: [ScoreMeasure] = []
+    private(set) var pageCount = 0
+    private(set) var page = 0
+    private(set) var isLoading = true
+    private(set) var loadError: String?
+
+    @ObservationIgnored private var webView: WKWebView?
+    @ObservationIgnored private var title = ""
+    @ObservationIgnored private var musicXML = Data()
+    @ObservationIgnored private var display = ReaderDisplay()
+
+    // MARK: Chargement
+
+    func open(title: String, musicXML: Data, display: ReaderDisplay) -> WKWebView {
+        self.title = title
+        self.musicXML = musicXML
+        self.display = display
+
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.add(LayoutMessages(reader: self), name: "layout")
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = self
+        webView.scrollView.delegate = self
+        webView.scrollView.isPagingEnabled = true
+        webView.scrollView.showsHorizontalScrollIndicator = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        addGestures(to: webView)
+        self.webView = webView
+
+        if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Renderer") {
+            webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+        } else {
+            Task { fail(CocoaError(.fileNoSuchFile)) }
+        }
+        return webView
+    }
+
+    /// Avant la fin du rendu, le choix est retenu puis appliqué avec la première page.
+    func show(_ display: ReaderDisplay) {
+        guard display != self.display else { return }
+        self.display = display
+        guard !isLoading else { return }
+        Task {
+            do { try await applyDisplay() } catch { fail(error) }
+        }
+    }
+
+    private func applyDisplay() async throws {
+        try await call(
+            "window.selectVoice(voice, guide); window.showMeasureNumbers(numbers);",
+            [
+                "voice": display.voiceID ?? NSNull(),
+                "guide": display.guideStyle.rawValue,
+                "numbers": display.showsMeasureNumbers
+            ]
+        )
+    }
+
+    private func render() async throws {
+        struct Rendering: Decodable {
+            let voices: [ScoreVoice]
+            let measures: [ScoreMeasure]
+            let pages: [CGRect.Web]
+        }
+        let result = try await call(
+            """
+            const rendering = await window.renderScore(base64, title);
+            return JSON.stringify({ ...rendering, pages: window.pageFrames() });
+            """,
+            ["base64": musicXML.base64EncodedString(), "title": title]
+        )
+        let rendering = try JSONDecoder().decode(Rendering.self, from: Data((result as? String ?? "").utf8))
+        try await applyDisplay()
+        voices = rendering.voices
+        measures = rendering.measures
+        pageCount = rendering.pages.count
+        isLoading = false
+    }
+
+    private func fail(_ error: Error) {
+        isLoading = false
+        loadError = error.localizedDescription
+    }
+
+    @discardableResult
+    private func call(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
+        try await webView?.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: .page)
+    }
+
+    // MARK: Pages
+
+    func turnPage(by step: Int) {
+        go(toPage: page + step)
+    }
+
+    func go(toPage target: Int) {
+        guard (0..<pageCount).contains(target), target != page else { return }
+        page = target
+        alignPage(animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    private func alignPage(animated: Bool) {
+        guard let scrollView = webView?.scrollView else { return }
+        let x = CGFloat(page) * scrollView.bounds.width * scrollView.zoomScale
+        scrollView.setContentOffset(CGPoint(x: x, y: 0), animated: animated)
+    }
+
+    fileprivate func layoutDidChange() {
+        alignPage(animated: false)
+    }
+
+    private var isZoomed: Bool {
+        guard let scrollView = webView?.scrollView else { return false }
+        return scrollView.zoomScale > scrollView.minimumZoomScale * 1.01
+    }
+
+    private func readPage(from scrollView: UIScrollView) {
+        let width = scrollView.bounds.width * scrollView.zoomScale
+        guard width > 0, pageCount > 0 else { return }
+        let visible = Int((scrollView.contentOffset.x + scrollView.bounds.width / 2) / width)
+        page = min(max(0, visible), pageCount - 1)
+    }
+
+    // MARK: Gestes
+
+    private func addGestures(to webView: WKWebView) {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(didTap))
+        tap.delegate = self
+        webView.addGestureRecognizer(tap)
+    }
+
+    @objc private func didTap(_ tap: UITapGestureRecognizer) {
+        guard let webView, !isZoomed else { return }
+        turnPage(atEdge: tap.location(in: webView).x, width: webView.bounds.width)
+    }
+
+    /// Toucher le bord droit ou gauche de l'écran tourne la page.
+    private func turnPage(atEdge x: CGFloat, width: CGFloat) {
+        if x < width * 0.15 {
+            turnPage(by: -1)
+        } else if x > width * 0.85 {
+            turnPage(by: 1)
+        }
+    }
+}
+
+extension ReaderController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+}
+
+extension ReaderController: UIScrollViewDelegate {
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        // Seul le doigt change la page ici : une rotation déplace aussi le contenu.
+        if scrollView.isTracking || scrollView.isDecelerating { readPage(from: scrollView) }
+    }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        scrollView.isPagingEnabled = !isZoomed
+    }
+
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        scrollView.isPagingEnabled = !isZoomed
+        readPage(from: scrollView)
+        if !isZoomed { alignPage(animated: true) }
+    }
+}
+
+extension ReaderController: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task {
+            do { try await render() } catch { fail(error) }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        fail(error)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
+        fail(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        fail(CocoaError(.fileReadUnknown))
+    }
+}
+
+/// `WKUserContentController` retient son destinataire : ce relais évite un cycle avec le lecteur.
+private final class LayoutMessages: NSObject, WKScriptMessageHandler {
+    weak var reader: ReaderController?
+
+    init(reader: ReaderController) {
+        self.reader = reader
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        reader?.layoutDidChange()
+    }
+}
+
+extension CGRect {
+    /// Cadre renvoyé par `reader.js`, en points de la page web sans zoom.
+    struct Web: Decodable {
+        let x, y, width, height: CGFloat
+        var rect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
+    }
+}

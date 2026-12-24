@@ -7,35 +7,66 @@
 
 body {
   margin: 0;
-  padding: var(--page-margin);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #score {
   width: var(--engraving-width);
-  margin-inline: auto;
 }
 
+/* Une page par écran, côte à côte : le défilement horizontal tourne les pages. */
 #score.is-rendered {
-  width: min(
-    100%,
-    var(--engraving-width),
-    max(1px, calc((100dvh - 2 * var(--page-margin)) * 210 / 297))
-  );
+  display: flex;
+  width: auto;
 }
 
-#score > div {
-  background: white;
-  margin-bottom: var(--page-margin);
-}
-
-#score > div:last-child {
-  margin-bottom: 0;
+#score.is-rendered > div {
+  flex: 0 0 100vw;
+  height: 100dvh;
+  display: grid;
+  place-items: center;
 }
 
 #score.is-rendered > div > svg {
   display: block;
-  width: 100%;
+  background: white;
+  width: min(
+    calc(100vw - 2 * var(--page-margin)),
+    var(--engraving-width),
+    max(1px, calc((100dvh - 2 * var(--page-margin)) * 210 / 297))
+  );
   height: auto;
+}
+
+/* Numéros de mesure : ceux de l'édition, en début de ligne, ou tous à la demande. */
+.measure-number {
+  display: none;
+  font: 600 17px system-ui, sans-serif;
+  fill: #0067d6;
+  stroke: white;
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+.shows-numbers .measure-number {
+  display: block;
+}
+
+.shows-numbers .osmd-measure-number {
+  display: none;
+}
+
+.measure-flash {
+  fill: #ffcc00;
+  opacity: 0;
+  animation: measure-flash 1.8s ease-out;
+}
+
+@keyframes measure-flash {
+  0%, 40% { opacity: 0.45; }
+  100% { opacity: 0; }
 }
 
 /* Voix choisie : ses notes restent noires, le reste passe en gris. */

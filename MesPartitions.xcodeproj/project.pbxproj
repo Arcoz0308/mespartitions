@@ -19,6 +19,7 @@
 		100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000020 /* OComeAllYeFaithful.musicxml */; };
 		100000000000000000000021 /* EtudePupitres.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000021 /* EtudePupitres.musicxml */; };
 		100000000000000000000022 /* Hallelujah.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000022 /* Hallelujah.musicxml */; };
+		100000000000000000000023 /* ReaderController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* ReaderController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +38,7 @@
 		200000000000000000000020 /* OComeAllYeFaithful.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = OComeAllYeFaithful.musicxml; sourceTree = "<group>"; };
 		200000000000000000000021 /* EtudePupitres.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = EtudePupitres.musicxml; sourceTree = "<group>"; };
 		200000000000000000000022 /* Hallelujah.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Hallelujah.musicxml; sourceTree = "<group>"; };
+		200000000000000000000023 /* ReaderController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,7 +70,7 @@
 		};
 		400000000000000000000004 /* Reader */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000005 /* ScoreReaderView.swift */);
+			children = (200000000000000000000005 /* ScoreReaderView.swift */, 200000000000000000000023 /* ReaderController.swift */);
 			path = Reader;
 			sourceTree = "<group>";
 		};
@@ -139,6 +141,7 @@
 				100000000000000000000003 /* MusicXMLImport.swift in Sources */,
 				100000000000000000000004 /* LibraryView.swift in Sources */,
 				100000000000000000000005 /* ScoreReaderView.swift in Sources */,
+				100000000000000000000023 /* ReaderController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

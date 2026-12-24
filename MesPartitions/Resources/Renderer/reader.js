@@ -9,6 +9,7 @@ const GUIDE_GAP = 4; // espace laissé entre une tête de note et le guide
 const score = document.getElementById('score');
 let display;
 let staves = [];
+let measures = [];
 
 window.renderScore = async (base64, title) => {
   const parsedScore = parse(base64);
@@ -34,8 +35,44 @@ window.renderScore = async (base64, title) => {
   score.classList.add('is-rendered');
 
   staves = indexStaves(parsedScore);
-  return staves.flatMap(staff => staff.roles.map(({ id, name }) => ({ id, name })));
+  measures = indexMeasures();
+  drawMeasureNumbers();
+  return {
+    voices: staves.flatMap(staff => staff.roles.map(({ id, name }) => ({ id, name }))),
+    measures: measures.map(({ number, page }) => ({ number, page }))
+  };
 };
+
+window.showMeasureNumbers = isOn => {
+  score.classList.toggle('shows-numbers', isOn);
+};
+
+/** Souligne brièvement une mesure et renvoie son cadre dans la page web. */
+window.revealMeasure = index => {
+  const measure = measures[index];
+  if (!measure) return null;
+  score.querySelectorAll('.measure-flash').forEach(element => element.remove());
+  const flash = svgElement('rect', {
+    class: 'measure-flash',
+    x: measure.x - 4,
+    y: measure.top - 14,
+    width: measure.width + 8,
+    height: measure.bottom - measure.top + 28,
+    rx: 10
+  });
+  flash.addEventListener('animationend', () => flash.remove());
+  measure.svg.prepend(flash);
+  return documentFrame(flash);
+};
+
+/** Position des pages, renvoyée à Swift à chaque changement de taille de l'écran. */
+window.pageFrames = () => pages().map(documentFrame);
+
+new ResizeObserver(() => {
+  if (score.classList.contains('is-rendered')) {
+    window.webkit?.messageHandlers?.layout?.postMessage(window.pageFrames());
+  }
+}).observe(document.documentElement);
 
 /** Met une voix en avant. `id` nul : toutes les voix redeviennent noires. */
 window.selectVoice = (id, guide) => {
@@ -170,6 +207,71 @@ function readEntry(voiceEntry, staffEntry, measure) {
   };
 }
 
+// MARK: Mesures
+
+function pages() {
+  return [...score.querySelectorAll(':scope > div > svg')];
+}
+
+/** Une mesure est désignée par sa position : deux mesures peuvent porter le même numéro. */
+function indexMeasures() {
+  const sheets = pages();
+  return display.GraphicSheet.MeasureList.map(row => {
+    const staves = row.filter(measure => measure?.ParentStaffLine && measure.getSVGGElement?.());
+    if (!staves.length) return null;
+    const first = staves[0];
+    const box = first.PositionAndShape;
+    const svg = first.getSVGGElement().ownerSVGElement;
+    return {
+      number: String(first.parentSourceMeasure.getPrintedMeasureNumber()),
+      page: sheets.indexOf(svg),
+      svg,
+      staffLine: first.ParentStaffLine,
+      x: box.AbsolutePosition.x * 10,
+      width: box.Size.width * 10,
+      top: box.AbsolutePosition.y * 10,
+      bottom: staves.at(-1).PositionAndShape.AbsolutePosition.y * 10 + 40
+    };
+  }).filter(Boolean);
+}
+
+/** Bord supérieur de la musique entre deux abscisses, pour poser un texte au-dessus. */
+function skyline(measure, left, right) {
+  const line = measure.staffLine;
+  const origin = line.PositionAndShape.AbsolutePosition.x;
+  const width = line.PositionAndShape.Size.width;
+  const from = Math.max(0, left / 10 - origin);
+  const to = Math.min(width, right / 10 - origin);
+  const sky = line.SkyBottomLineCalculator.getSkyLineMinInRange(from, Math.max(from, to));
+  return measure.top + Math.min(0, Number.isFinite(sky) ? sky : 0) * 10;
+}
+
+function drawMeasureNumbers() {
+  for (const measure of measures) {
+    const right = measure.x + 10 * measure.number.length;
+    const top = skyline(measure, measure.x, right);
+    const label = svgElement('text', {
+      class: 'measure-number',
+      x: measure.x,
+      // Au début du morceau, le tempo occupe la place : le numéro reste contre la portée.
+      y: (measure === measures[0] ? Math.max(top, measure.top - 25) : top) - 5
+    });
+    label.textContent = measure.number;
+    measure.svg.append(label);
+  }
+}
+
+function svgElement(name, attributes) {
+  const element = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
+
+function documentFrame(element) {
+  const box = element.getBoundingClientRect();
+  return { x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: box.height };
+}
+
 // MARK: Mise en avant
 
 function dimOtherStaves(selected) {
@@ -277,13 +379,8 @@ function appendGuide(from, to, isColored) {
   const start = along(from.clearance);
   const end = along(length - to.clearance);
 
-  const segment = document.createElementNS(SVG_NS, 'line');
-  segment.classList.add('voice-guide');
+  const segment = svgElement('line', { class: 'voice-guide', x1: start.x, y1: start.y, x2: end.x, y2: end.y });
   if (isColored && to.pitch > from.pitch) segment.classList.add('is-rising');
   if (isColored && to.pitch < from.pitch) segment.classList.add('is-falling');
-  segment.setAttribute('x1', start.x);
-  segment.setAttribute('y1', start.y);
-  segment.setAttribute('x2', end.x);
-  segment.setAttribute('y2', end.y);
   from.svg.prepend(segment);
 }
