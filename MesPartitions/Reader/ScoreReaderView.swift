@@ -2,11 +2,19 @@ import SwiftData
 import SwiftUI
 import WebKit
 
+/// Voix proposée par le lecteur : une portée, ou un pupitre d'une portée partagée.
+struct ScoreVoice: Identifiable, Decodable {
+    let id: String
+    let name: String
+}
+
 struct ScoreReaderView: View {
     let title: String
     let musicXML: Data?
     var score: Score? = nil
 
+    @Environment(\.modelContext) private var modelContext
+    @State private var voices: [ScoreVoice] = []
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var isShowingPronunciation = false
@@ -14,10 +22,15 @@ struct ScoreReaderView: View {
     var body: some View {
         Group {
             if let musicXML {
-                ScorePageView(title: title, musicXML: musicXML) { result in
+                ScorePageView(
+                    title: title,
+                    musicXML: musicXML,
+                    highlight: VoiceHighlight(voiceID: score?.voiceID, showsGuide: score?.showsGuide ?? true)
+                ) { result in
                     isLoading = false
-                    if case .failure(let error) = result {
-                        loadError = error.localizedDescription
+                    switch result {
+                    case .success(let voices): self.voices = voices
+                    case .failure(let error): loadError = error.localizedDescription
                     }
                 }
                 .opacity(loadError == nil ? 1 : 0)
@@ -41,6 +54,9 @@ struct ScoreReaderView: View {
         .toolbar {
             if let score {
                 ToolbarItem(placement: .primaryAction) {
+                    voiceMenu(for: score)
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Prononciation", systemImage: "text.bubble") {
                         isShowingPronunciation = true
                     }
@@ -51,6 +67,46 @@ struct ScoreReaderView: View {
             }
         }
     }
+
+    private func voiceMenu(for score: Score) -> some View {
+        let selected = voices.first { $0.id == score.voiceID }
+
+        return Menu {
+            Picker("Ma voix", selection: Binding(
+                get: { selected?.id },
+                set: { choice in
+                    score.voiceID = choice
+                    try? modelContext.save()
+                }
+            )) {
+                Text("Toutes les voix").tag(String?.none)
+                ForEach(voices) { voice in
+                    Text(voice.name).tag(Optional(voice.id))
+                }
+            }
+            .pickerStyle(.inline)
+
+            Toggle("Guide", systemImage: "point.topleft.down.to.point.bottomright.curvepath", isOn: Binding(
+                get: { score.showsGuide },
+                set: { isOn in
+                    score.showsGuide = isOn
+                    try? modelContext.save()
+                }
+            ))
+            .disabled(selected == nil)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: selected == nil ? "person.wave.2" : "person.wave.2.fill")
+                Text(selected?.name ?? "Ma voix")
+            }
+        }
+        .disabled(voices.isEmpty)
+    }
+}
+
+private struct VoiceHighlight: Equatable {
+    let voiceID: String?
+    let showsGuide: Bool
 }
 
 private struct PronunciationView: View {
@@ -112,10 +168,11 @@ private struct PronunciationView: View {
 private struct ScorePageView: UIViewRepresentable {
     let title: String
     let musicXML: Data
-    let onLoad: (Result<Void, Error>) -> Void
+    let highlight: VoiceHighlight
+    let onLoad: (Result<[ScoreVoice], Error>) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(title: title, musicXML: musicXML, onLoad: onLoad)
+        Coordinator(title: title, musicXML: musicXML, highlight: highlight, onLoad: onLoad)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -134,30 +191,66 @@ private struct ScorePageView: UIViewRepresentable {
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {}
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.show(highlight, in: webView)
+    }
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         let title: String
         let musicXML: Data
-        let onLoad: (Result<Void, Error>) -> Void
+        let onLoad: (Result<[ScoreVoice], Error>) -> Void
+        private var highlight: VoiceHighlight
+        private var isRendered = false
 
-        init(title: String, musicXML: Data, onLoad: @escaping (Result<Void, Error>) -> Void) {
+        init(
+            title: String,
+            musicXML: Data,
+            highlight: VoiceHighlight,
+            onLoad: @escaping (Result<[ScoreVoice], Error>) -> Void
+        ) {
             self.title = title
             self.musicXML = musicXML
+            self.highlight = highlight
             self.onLoad = onLoad
+        }
+
+        /// Avant la fin du rendu, le choix est retenu puis appliqué avec la première page.
+        func show(_ highlight: VoiceHighlight, in webView: WKWebView) {
+            guard highlight != self.highlight else { return }
+            self.highlight = highlight
+            guard isRendered else { return }
+            Task {
+                do {
+                    try await applyHighlight(in: webView)
+                } catch {
+                    onLoad(.failure(error))
+                }
+            }
+        }
+
+        private func applyHighlight(in webView: WKWebView) async throws {
+            _ = try await webView.callAsyncJavaScript(
+                "window.selectVoice(voice, showsGuide);",
+                arguments: ["voice": highlight.voiceID ?? NSNull(), "showsGuide": highlight.showsGuide],
+                in: nil,
+                contentWorld: .page
+            )
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Task {
                 do {
-                    _ = try await webView.callAsyncJavaScript(
-                        "await window.renderScore(base64, title);",
+                    let voices = try await webView.callAsyncJavaScript(
+                        "return JSON.stringify(await window.renderScore(base64, title));",
                         arguments: ["base64": musicXML.base64EncodedString(), "title": title],
                         in: nil,
                         contentWorld: .page
                     )
-                    onLoad(.success(()))
+                    let json = Data((voices as? String ?? "[]").utf8)
+                    isRendered = true
+                    try await applyHighlight(in: webView)
+                    onLoad(.success(try JSONDecoder().decode([ScoreVoice].self, from: json)))
                 } catch {
                     onLoad(.failure(error))
                 }

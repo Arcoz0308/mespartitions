@@ -17,6 +17,7 @@
 		100000000000000000000018 /* AmazingGrace.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000018 /* AmazingGrace.musicxml */; };
 		100000000000000000000019 /* StilleNacht.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* StilleNacht.musicxml */; };
 		100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000020 /* OComeAllYeFaithful.musicxml */; };
+		100000000000000000000021 /* EtudePupitres.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000021 /* EtudePupitres.musicxml */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 		200000000000000000000018 /* AmazingGrace.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = AmazingGrace.musicxml; sourceTree = "<group>"; };
 		200000000000000000000019 /* StilleNacht.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = StilleNacht.musicxml; sourceTree = "<group>"; };
 		200000000000000000000020 /* OComeAllYeFaithful.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = OComeAllYeFaithful.musicxml; sourceTree = "<group>"; };
+		200000000000000000000021 /* EtudePupitres.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = EtudePupitres.musicxml; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -70,7 +72,7 @@
 		};
 		400000000000000000000005 /* Resources */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000006 /* Exemple.musicxml */, 200000000000000000000010 /* BWV269.musicxml */, 200000000000000000000018 /* AmazingGrace.musicxml */, 200000000000000000000019 /* StilleNacht.musicxml */, 200000000000000000000020 /* OComeAllYeFaithful.musicxml */, 200000000000000000000007 /* Renderer */);
+			children = (200000000000000000000006 /* Exemple.musicxml */, 200000000000000000000010 /* BWV269.musicxml */, 200000000000000000000018 /* AmazingGrace.musicxml */, 200000000000000000000019 /* StilleNacht.musicxml */, 200000000000000000000020 /* OComeAllYeFaithful.musicxml */, 200000000000000000000021 /* EtudePupitres.musicxml */, 200000000000000000000007 /* Renderer */);
 			path = Resources;
 			sourceTree = "<group>";
 		};
@@ -120,7 +122,7 @@
 		300000000000000000000003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (100000000000000000000006 /* Exemple.musicxml in Resources */, 100000000000000000000008 /* BWV269.musicxml in Resources */, 100000000000000000000018 /* AmazingGrace.musicxml in Resources */, 100000000000000000000019 /* StilleNacht.musicxml in Resources */, 100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */, 100000000000000000000007 /* Renderer in Resources */);
+			files = (100000000000000000000006 /* Exemple.musicxml in Resources */, 100000000000000000000008 /* BWV269.musicxml in Resources */, 100000000000000000000018 /* AmazingGrace.musicxml in Resources */, 100000000000000000000019 /* StilleNacht.musicxml in Resources */, 100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */, 100000000000000000000021 /* EtudePupitres.musicxml in Resources */, 100000000000000000000007 /* Renderer in Resources */);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */

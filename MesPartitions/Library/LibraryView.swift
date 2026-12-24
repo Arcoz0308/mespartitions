@@ -20,7 +20,9 @@ struct LibraryView: View {
         SampleScore(id: "BWV269", title: "Aus meines Herzens Grunde", details: "J. S. Bach · SATB"),
         SampleScore(id: "AmazingGrace", title: "Amazing Grace", details: "SATB · Paroles en anglais"),
         SampleScore(id: "StilleNacht", title: "Stille Nacht", details: "SATB · Paroles en allemand"),
-        SampleScore(id: "OComeAllYeFaithful", title: "O Come, All Ye Faithful", details: "SATB · Paroles en anglais")
+        SampleScore(id: "OComeAllYeFaithful", title: "O Come, All Ye Faithful", details: "SATB · Paroles en anglais"),
+        SampleScore(id: "EtudePupitres", title: "Étude de pupitres", details: "Quatre portées · Triolets"),
+        SampleScore(id: "Exemple", title: "Exemple choral", details: "Ténor, baryton et basse sur une portée")
     ]
     private static let allowedTypes: [UTType] = [
         UTType(importedAs: "com.recordare.musicxml.uncompressed", conformingTo: .xml),
