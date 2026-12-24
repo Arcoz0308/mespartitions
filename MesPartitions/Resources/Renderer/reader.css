@@ -40,7 +40,9 @@ body {
 
 /* Voix choisie : ses notes restent noires, le reste passe en gris. */
 .osmd-staffline,
-.osmd-staffline * {
+.osmd-staffline *,
+.osmd-dash,
+.osmd-extender {
   transition: opacity 200ms ease-out;
 }
 
@@ -49,6 +51,8 @@ body {
   opacity: 0.38;
 }
 
+.osmd-dash.is-other,
+.osmd-extender.is-other,
 .osmd-staffline:not(.is-other) .is-other {
   opacity: 0.38;
 }

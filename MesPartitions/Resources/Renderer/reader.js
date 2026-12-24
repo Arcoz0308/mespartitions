@@ -186,6 +186,18 @@ function dimOtherStaves(selected) {
       .sort((a, b) => Math.abs(system.indexOf(a) - position) - Math.abs(system.indexOf(b) - position))[0];
     nearest?.classList.add('has-words');
   }
+  score.querySelectorAll('.osmd-staffline.is-other:not(.has-words)').forEach(line => {
+    lyricLinks(line).forEach(link => link.classList.add('is-other'));
+  });
+}
+
+/** Tirets et prolongements de syllabes : OSMD les dessine juste après leur portée. */
+function lyricLinks(line) {
+  const links = [];
+  for (let next = line.nextElementSibling; next?.matches('.osmd-dash, .osmd-extender'); next = next.nextElementSibling) {
+    links.push(next);
+  }
+  return links;
 }
 
 /** Les portées d'un système partagent la même première mesure (`osmd-m<mesure>-<portée>`). */
