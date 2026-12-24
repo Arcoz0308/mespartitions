@@ -24,6 +24,7 @@
 		100000000000000000000025 /* InkLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000025 /* InkLayer.swift */; };
 		100000000000000000000026 /* LibraryCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000026 /* LibraryCollection.swift */; };
 		100000000000000000000027 /* VoicePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000027 /* VoicePlayer.swift */; };
+		100000000000000000000028 /* Piano in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000028 /* Piano */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +48,7 @@
 		200000000000000000000025 /* InkLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkLayer.swift; sourceTree = "<group>"; };
 		200000000000000000000026 /* LibraryCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCollection.swift; sourceTree = "<group>"; };
 		200000000000000000000027 /* VoicePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePlayer.swift; sourceTree = "<group>"; };
+		200000000000000000000028 /* Piano */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Piano; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,7 +86,7 @@
 		};
 		400000000000000000000005 /* Resources */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000006 /* Exemple.musicxml */, 200000000000000000000010 /* BWV269.musicxml */, 200000000000000000000018 /* AmazingGrace.musicxml */, 200000000000000000000019 /* StilleNacht.musicxml */, 200000000000000000000020 /* OComeAllYeFaithful.musicxml */, 200000000000000000000021 /* EtudePupitres.musicxml */, 200000000000000000000022 /* Hallelujah.musicxml */, 200000000000000000000007 /* Renderer */);
+			children = (200000000000000000000006 /* Exemple.musicxml */, 200000000000000000000010 /* BWV269.musicxml */, 200000000000000000000018 /* AmazingGrace.musicxml */, 200000000000000000000019 /* StilleNacht.musicxml */, 200000000000000000000020 /* OComeAllYeFaithful.musicxml */, 200000000000000000000021 /* EtudePupitres.musicxml */, 200000000000000000000022 /* Hallelujah.musicxml */, 200000000000000000000007 /* Renderer */, 200000000000000000000028 /* Piano */);
 			path = Resources;
 			sourceTree = "<group>";
 		};
@@ -134,7 +136,7 @@
 		300000000000000000000003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (100000000000000000000006 /* Exemple.musicxml in Resources */, 100000000000000000000008 /* BWV269.musicxml in Resources */, 100000000000000000000018 /* AmazingGrace.musicxml in Resources */, 100000000000000000000019 /* StilleNacht.musicxml in Resources */, 100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */, 100000000000000000000021 /* EtudePupitres.musicxml in Resources */, 100000000000000000000022 /* Hallelujah.musicxml in Resources */, 100000000000000000000007 /* Renderer in Resources */);
+			files = (100000000000000000000006 /* Exemple.musicxml in Resources */, 100000000000000000000008 /* BWV269.musicxml in Resources */, 100000000000000000000018 /* AmazingGrace.musicxml in Resources */, 100000000000000000000019 /* StilleNacht.musicxml in Resources */, 100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */, 100000000000000000000021 /* EtudePupitres.musicxml in Resources */, 100000000000000000000022 /* Hallelujah.musicxml in Resources */, 100000000000000000000007 /* Renderer in Resources */, 100000000000000000000028 /* Piano in Resources */);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */

@@ -29,7 +29,7 @@
 ## Écoute
 
 - `Voices.playback` transforme la ligne d’un pupitre en notes datées en secondes : tempo de chaque mesure, liaisons de tenue, unissons joués une fois. Sans tempo dans le fichier, la noire est à 90.
-- `VoicePlayer` calcule un son de piano (`PianoSynth`) pour toute la voix, puis le joue avec `AVAudioPlayer`. Aucune banque de sons n’est embarquée. Changer le tempo recalcule le son, sans changer la hauteur.
+- `VoicePlayer` assemble toute la voix à partir de 18 notes enregistrées (`SampledPiano`, dossier `Resources/Piano`), puis la joue avec `AVAudioPlayer`. Les notes voisines sont transposées d’un demi-ton au plus. Changer le tempo recalcule le son, sans changer la hauteur.
 - La musique est jouée dans l’ordre écrit : ni reprises, ni sauts, ni points d’orgue, ni nuances. Un changement de tempo s’applique à partir d’une mesure entière.
 
 ## Ordre de la bibliothèque

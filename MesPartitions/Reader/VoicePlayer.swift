@@ -16,7 +16,7 @@ struct VoicePlayback: Decodable, Sendable {
     let duration: Double
 }
 
-/// Joue une voix avec un son de piano synthétisé et suit la mesure en cours.
+/// Joue une voix avec un piano échantillonné et suit la mesure en cours.
 @MainActor
 @Observable
 final class VoicePlayer {
@@ -99,12 +99,12 @@ final class VoicePlayer {
         let speed = speed
         preparation = Task {
             let sound = await Task.detached(priority: .userInitiated) {
-                PianoSynth.render(playback, speed: speed)
+                Result { try SampledPiano.render(playback, speed: speed) }
             }.value
             guard !Task.isCancelled else { return }
             isPreparing = false
             do {
-                let audio = try AVAudioPlayer(data: sound)
+                let audio = try AVAudioPlayer(data: sound.get())
                 audio.prepareToPlay()
                 audio.currentTime = position / speed
                 self.audio = audio
@@ -135,28 +135,33 @@ final class VoicePlayer {
     }
 }
 
-/// Son de piano calculé note par note : aucune banque de sons à embarquer.
-enum PianoSynth {
+/// Piano échantillonné : une note enregistrée tous les trois demi-tons, transposée pour les voisines.
+enum SampledPiano {
     private static let sampleRate = 44_100.0
-    private static let release = 0.12
+    private static let release = 0.18
+    private static let names = ["C": 0, "Ds": 3, "Fs": 6, "A": 9]
 
     /// Fichier WAV mono de toute la voix.
-    static func render(_ playback: VoicePlayback, speed: Double) -> Data {
-        let frames = Int((playback.duration / speed + 1) * sampleRate)
-        var mix = [Float](repeating: 0, count: max(1, frames))
+    static func render(_ playback: VoicePlayback, speed: Double) throws -> Data {
+        let recordings = try recordings()
         var longest: [Int: Double] = [:]
         for note in playback.notes {
             longest[note.pitch] = max(longest[note.pitch] ?? 0, note.duration / speed)
         }
-        let strings = longest.reduce(into: [Int: [Float]]()) { sounds, item in
-            sounds[item.key] = string(pitch: item.key, duration: item.value + release)
+        let strings = try longest.reduce(into: [Int: [Float]]()) { sounds, item in
+            let nearest = recordings.min { abs($0.pitch - item.key) < abs($1.pitch - item.key) }
+            guard let nearest else { throw CocoaError(.fileNoSuchFile) }
+            sounds[item.key] = try string(
+                from: nearest.url, transposedBy: item.key - nearest.pitch, duration: item.value + release
+            )
         }
 
+        var mix = [Float](repeating: 0, count: Int((playback.duration / speed + 1) * sampleRate))
+        let damping = Int(release * sampleRate)
         for note in playback.notes {
             guard let string = strings[note.pitch] else { continue }
             let first = max(0, Int(note.start / speed * sampleRate))
             let held = Int(note.duration / speed * sampleRate)
-            let damping = Int(release * sampleRate)
             let count = min(string.count, held + damping, mix.count - first)
             guard count > 0 else { continue }
             for index in 0..<count {
@@ -167,36 +172,49 @@ enum PianoSynth {
         return wav(mix)
     }
 
-    /// Une corde frappée : des partiels légèrement désaccordés, dont les aigus s'éteignent plus vite.
-    private static func string(pitch: Int, duration: Double) -> [Float] {
-        let frequency = 440 * pow(2, Double(pitch - 69) / 12)
-        let count = Int(duration * sampleRate)
-        var samples = [Float](repeating: 0, count: count)
-        for partial in 1...10 {
-            let rank = Double(partial)
-            let partialFrequency = rank * frequency * (1 + 0.0004 * rank * rank).squareRoot()
-            guard partialFrequency < 9_000 else { break }
-            let level = pow(rank, -1.4) * exp(-partialFrequency / 5_000)
-            let life = 5.5 * pow(220 / frequency, 0.4) / (1 + 0.45 * (rank - 1))
-            // Frappe brève, puis résonance longue : la note tenue reste audible.
-            for (share, decay) in [(0.55, life * 0.16), (0.45, life)] {
-                let radius = exp(-1 / (decay * sampleRate))
-                let angle = 2 * Double.pi * partialFrequency / sampleRate
-                let (feedback, damping) = (2 * radius * cos(angle), radius * radius)
-                var previous = 0.0
-                var current = level * share * sin(angle)
-                samples.withUnsafeMutableBufferPointer { buffer in
-                    for index in 0..<count {
-                        buffer[index] += Float(previous)
-                        (previous, current) = (current, feedback * current - damping * previous)
-                    }
-                }
-            }
+    /// Les fichiers portent le nom de leur note : `Ds3.mp3` pour le ré dièse 3.
+    private static func recordings() throws -> [(pitch: Int, url: URL)] {
+        let urls = Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: "Piano") ?? []
+        let recordings = urls.compactMap { url -> (pitch: Int, url: URL)? in
+            let name = url.deletingPathExtension().lastPathComponent
+            guard let octave = name.last?.wholeNumberValue, let step = names[String(name.dropLast())] else { return nil }
+            return (12 * (octave + 1) + step, url)
         }
-        // Le marteau : une attaque de 3 ms, sans claquement.
-        let attack = min(count, Int(0.003 * sampleRate))
-        for index in 0..<attack { samples[index] *= Float(index) / Float(attack) }
-        return samples
+        guard !recordings.isEmpty else { throw CocoaError(.fileNoSuchFile) }
+        return recordings
+    }
+
+    private static func string(from url: URL, transposedBy steps: Int, duration: Double) throws -> [Float] {
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        let ratio = pow(2, Double(steps) / 12) * format.sampleRate / sampleRate
+        // Un peu plus que nécessaire : l'enregistrement commence par un court silence.
+        let wanted = min(Double(file.length), (max(duration, 0.5) * ratio + 0.2) * format.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(wanted)) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        try file.read(into: buffer, frameCount: AVAudioFrameCount(wanted))
+        guard let channels = buffer.floatChannelData else { throw CocoaError(.fileReadUnknown) }
+        let source = (0..<Int(buffer.frameLength)).map { frame in
+            (0..<Int(format.channelCount)).reduce(Float(0)) { $0 + channels[$1][frame] }
+        }
+
+        let peak = source.reduce(Float(0)) { max($0, abs($1)) }
+        let onset = source.firstIndex { abs($0) > peak * 0.05 } ?? 0
+        let attack = Int(0.003 * sampleRate)
+        let start = max(0, onset - attack)
+        // Les notes n'ont pas été enregistrées au même niveau : on égalise leur première demi-seconde.
+        let body = source[start..<min(source.count, start + Int(0.5 * format.sampleRate))]
+        let level = (body.reduce(Float(0)) { $0 + $1 * $1 } / Float(max(1, body.count))).squareRoot()
+        let gain = level > 0 ? 0.1 / level : 0
+
+        let count = min(Int(duration * sampleRate), max(0, Int(Double(source.count - start - 1) / ratio)))
+        return (0..<count).map { index in
+            let place = Double(start) + Double(index) * ratio
+            let before = Int(place)
+            let sample = source[before] + (source[before + 1] - source[before]) * Float(place - Double(before))
+            return sample * gain * min(1, Float(index) / Float(attack))
+        }
     }
 
     private static func wav(_ samples: [Float]) -> Data {

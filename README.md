@@ -49,3 +49,5 @@ node --test Tests/
 - [Plan](docs/PLAN.md) — ordre des jalons et critères de validation.
 - [Préparer une partition](docs/IMPORT.md) — du papier au fichier à lire sur l’iPad.
 - [Partitions de démonstration](docs/PARTITIONS.md) — provenance de l’édition CC0 et contenu des exemples.
+
+Le son de piano vient du [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander) d’Alexander Holm, sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
