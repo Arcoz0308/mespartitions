@@ -9,7 +9,6 @@ final class Score {
     var pronunciation: String = ""
     /// Voix mise en avant, telle que nommée par le lecteur. `nil` : toutes les voix.
     var voiceID: String?
-    var showsGuide: Bool = true
     var group: ScoreGroup?
     var sampleID: String?
     var details: String?

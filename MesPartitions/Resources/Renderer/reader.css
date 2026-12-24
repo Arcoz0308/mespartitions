@@ -68,3 +68,12 @@ body {
   stroke-width: 2;
   stroke-linecap: round;
 }
+
+/* Mode couleur : bleu si la voix monte, rouge si elle descend. */
+.voice-guide.is-rising {
+  stroke: #007aff;
+}
+
+.voice-guide.is-falling {
+  stroke: #ff3b30;
+}

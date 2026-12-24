@@ -8,12 +8,28 @@ struct ScoreVoice: Identifiable, Decodable {
     let name: String
 }
 
+/// Tracé reliant les notes de la voix choisie. Les valeurs brutes sont celles de `reader.js`.
+enum GuideStyle: String, CaseIterable, Identifiable {
+    case gray, color, none
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .gray: "Guide gris"
+        case .color: "Guide en couleur"
+        case .none: "Sans guide"
+        }
+    }
+}
+
 struct ScoreReaderView: View {
     let title: String
     let musicXML: Data?
     var score: Score? = nil
 
     @Environment(\.modelContext) private var modelContext
+    @AppStorage("guideStyle") private var guideStyle = GuideStyle.gray
     @State private var voices: [ScoreVoice] = []
     @State private var isLoading = true
     @State private var loadError: String?
@@ -25,7 +41,7 @@ struct ScoreReaderView: View {
                 ScorePageView(
                     title: title,
                     musicXML: musicXML,
-                    highlight: VoiceHighlight(voiceID: score?.voiceID, showsGuide: score?.showsGuide ?? true)
+                    highlight: VoiceHighlight(voiceID: score?.voiceID, guideStyle: guideStyle)
                 ) { result in
                     isLoading = false
                     switch result {
@@ -86,13 +102,12 @@ struct ScoreReaderView: View {
             }
             .pickerStyle(.inline)
 
-            Toggle("Guide", systemImage: "point.topleft.down.to.point.bottomright.curvepath", isOn: Binding(
-                get: { score.showsGuide },
-                set: { isOn in
-                    score.showsGuide = isOn
-                    try? modelContext.save()
+            Picker("Guide", selection: $guideStyle) {
+                ForEach(GuideStyle.allCases) { style in
+                    Text(style.name).tag(style)
                 }
-            ))
+            }
+            .pickerStyle(.inline)
             .disabled(selected == nil)
         } label: {
             HStack(spacing: 6) {
@@ -106,7 +121,7 @@ struct ScoreReaderView: View {
 
 private struct VoiceHighlight: Equatable {
     let voiceID: String?
-    let showsGuide: Bool
+    let guideStyle: GuideStyle
 }
 
 private struct PronunciationView: View {
@@ -231,8 +246,8 @@ private struct ScorePageView: UIViewRepresentable {
 
         private func applyHighlight(in webView: WKWebView) async throws {
             _ = try await webView.callAsyncJavaScript(
-                "window.selectVoice(voice, showsGuide);",
-                arguments: ["voice": highlight.voiceID ?? NSNull(), "showsGuide": highlight.showsGuide],
+                "window.selectVoice(voice, guide);",
+                arguments: ["voice": highlight.voiceID ?? NSNull(), "guide": highlight.guideStyle.rawValue],
                 in: nil,
                 contentWorld: .page
             )

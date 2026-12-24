@@ -38,7 +38,7 @@ window.renderScore = async (base64, title) => {
 };
 
 /** Met une voix en avant. `id` nul : toutes les voix redeviennent noires. */
-window.selectVoice = (id, showsGuide) => {
+window.selectVoice = (id, guide) => {
   score.querySelectorAll('.voice-guide').forEach(element => element.remove());
   score.querySelectorAll('.is-other, .has-words').forEach(element => {
     element.classList.remove('is-other', 'has-words');
@@ -50,7 +50,7 @@ window.selectVoice = (id, showsGuide) => {
   const line = Voices.line(staff.entries, role, staff.roles.length);
   dimOtherStaves(staff);
   dimOtherNotes(staff, line);
-  if (showsGuide) drawGuide(line);
+  if (guide !== 'none') drawGuide(line, guide === 'color');
 };
 
 function parse(base64) {
@@ -243,8 +243,8 @@ function noteHead(graphical) {
 
 // MARK: Guide
 
-/** Un trait par intervalle entre deux notes chantées à la suite. */
-function drawGuide(line) {
+/** Un trait par intervalle entre deux notes chantées à la suite, coloré selon le sens si demandé. */
+function drawGuide(line, isColored) {
   let previous = null;
   for (const item of line) {
     const head = item.note && noteHead(item.note.graphical);
@@ -256,17 +256,18 @@ function drawGuide(line) {
     const point = {
       svg: head.ownerSVGElement,
       system: item.entry.system,
+      pitch: item.note.pitch,
       x: box.x + box.width / 2,
       y: box.y + box.height / 2,
       clearance: box.width / 2 + GUIDE_GAP
     };
-    if (item.joined && previous?.system === point.system) appendGuide(previous, point);
+    if (item.joined && previous?.system === point.system) appendGuide(previous, point, isColored);
     previous = point;
   }
 }
 
 /** Le trait s'arrête avant chaque tête, pour ne jamais passer dessous. */
-function appendGuide(from, to) {
+function appendGuide(from, to, isColored) {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   if (length <= from.clearance + to.clearance) return;
   const along = distance => ({
@@ -278,6 +279,8 @@ function appendGuide(from, to) {
 
   const segment = document.createElementNS(SVG_NS, 'line');
   segment.classList.add('voice-guide');
+  if (isColored && to.pitch > from.pitch) segment.classList.add('is-rising');
+  if (isColored && to.pitch < from.pitch) segment.classList.add('is-falling');
   segment.setAttribute('x1', start.x);
   segment.setAttribute('y1', start.y);
   segment.setAttribute('x2', end.x);

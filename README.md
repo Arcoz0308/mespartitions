@@ -8,7 +8,7 @@ Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées.
 
 Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier, et permet d’enregistrer des notes de prononciation.
 
-Le menu **Ma voix** met un pupitre en avant : ses notes restent noires, les autres passent en gris et un guide gris et fin, désactivable, relie ses notes. Le choix est mémorisé pour chaque morceau.
+Le menu **Ma voix** met un pupitre en avant : ses notes restent noires, les autres passent en gris et un guide fin relie ses notes. La voix est mémorisée pour chaque morceau. Le même menu règle le guide pour toutes les partitions : gris, couleur (bleu quand la voix monte, rouge quand elle descend) ou sans.
 
 Les annotations au stylet et les sauts musicaux sont décrits dans le plan.
 

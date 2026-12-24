@@ -11,7 +11,7 @@
 
 - `voices.js` contient la règle musicale, sans DOM ni OSMD. À chaque attaque, il range les notes et les silences d’une portée du plus aigu au plus grave, que les pupitres soient écrits en accord ou en voix MusicXML séparées, puis attribue un emplacement à chaque pupitre. Un silence écrit reste un silence. Une voix absente vaut unisson.
 - `reader.js` lit la partition gravée par OSMD, propose les voix à Swift, grise les autres éléments SVG et trace le guide. Il ne relance pas la gravure.
-- Une voix est identifiée par `portée:pupitre/nombre de pupitres`, par exemple `1:0/2`. `Score` conserve ce choix et l’état du guide.
+- Une voix est identifiée par `portée:pupitre/nombre de pupitres`, par exemple `1:0/2`. `Score` conserve ce choix. Le mode du guide (`gray`, `color` ou `none`) est un réglage de l’app, dans `UserDefaults`.
 - Si la portée choisie n’a pas de paroles dans un système, celles de la portée la plus proche restent nettes.
 - Au-delà de trois notes simultanées, l’attribution est une approximation à vérifier sur une partition réelle.
 
