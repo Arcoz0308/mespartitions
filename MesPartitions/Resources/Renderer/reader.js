@@ -243,7 +243,7 @@ function noteHead(graphical) {
 
 // MARK: Guide
 
-/** Un trait par intervalle, coloré selon le sens : `is-rising`, `is-falling` ou neutre. */
+/** Un trait par intervalle entre deux notes chantées à la suite. */
 function drawGuide(line) {
   let previous = null;
   for (const item of line) {
@@ -256,7 +256,6 @@ function drawGuide(line) {
     const point = {
       svg: head.ownerSVGElement,
       system: item.entry.system,
-      pitch: item.note.pitch,
       x: box.x + box.width / 2,
       y: box.y + box.height / 2,
       clearance: box.width / 2 + GUIDE_GAP
@@ -279,8 +278,6 @@ function appendGuide(from, to) {
 
   const segment = document.createElementNS(SVG_NS, 'line');
   segment.classList.add('voice-guide');
-  if (to.pitch > from.pitch) segment.classList.add('is-rising');
-  if (to.pitch < from.pitch) segment.classList.add('is-falling');
   segment.setAttribute('x1', start.x);
   segment.setAttribute('y1', start.y);
   segment.setAttribute('x2', end.x);
