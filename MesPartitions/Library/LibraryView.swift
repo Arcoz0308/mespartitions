@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var isImporting = false
     @State private var editing: TileEditor?
     @State private var libraryError: String?
+    @State private var pendingDeletion: Deletion?
 
     private static let samples = [
         SampleScore(id: "BWV269", title: "Aus meines Herzens Grunde", details: "J. S. Bach · SATB"),
@@ -55,6 +56,19 @@ struct LibraryView: View {
                 } message: {
                     Text(libraryError ?? "")
                 }
+                .alert(
+                    pendingDeletion?.title ?? "",
+                    isPresented: Binding(
+                        get: { pendingDeletion != nil },
+                        set: { if !$0 { pendingDeletion = nil } }
+                    ),
+                    presenting: pendingDeletion
+                ) { deletion in
+                    Button("Supprimer", role: .destructive) { delete(deletion) }
+                    Button("Annuler", role: .cancel) {}
+                } message: { deletion in
+                    Text(deletion.message)
+                }
         }
     }
 
@@ -72,6 +86,9 @@ struct LibraryView: View {
                 )
                 .contextMenu {
                     Button("Modifier le dossier", systemImage: "pencil") { editing = .group(group) }
+                    Button("Supprimer le dossier", systemImage: "trash", role: .destructive) {
+                        pendingDeletion = .group(group)
+                    }
                 }
             }
         }
@@ -181,6 +198,9 @@ struct LibraryView: View {
                                     }
                                 }
                             }
+                            Button("Supprimer la partition", systemImage: "trash", role: .destructive) {
+                                pendingDeletion = .score(score)
+                            }
                         }
                     }
                 }
@@ -237,6 +257,19 @@ struct LibraryView: View {
         return saveLibrary()
     }
 
+    private func delete(_ deletion: Deletion) {
+        switch deletion {
+        case .group(let group):
+            for score in scores where score.group?.persistentModelID == group.persistentModelID {
+                score.group = nil
+            }
+            modelContext.delete(group)
+        case .score(let score):
+            modelContext.delete(score)
+        }
+        saveLibrary()
+    }
+
     private func beginImport(into group: ScoreGroup?) {
         importGroup = group
         isImporting = true
@@ -280,6 +313,25 @@ private enum LibraryDestination: Hashable {
     case ungrouped
     case group(PersistentIdentifier)
     case score(Score)
+}
+
+private enum Deletion {
+    case group(ScoreGroup)
+    case score(Score)
+
+    var title: String {
+        switch self {
+        case .group(let group): "Supprimer « \(group.name) » ?"
+        case .score(let score): "Supprimer « \(score.title) » ?"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .group: "Ses partitions seront conservées dans « Sans dossier »."
+        case .score: "La partition et ses notes de prononciation seront effacées de cet iPad."
+        }
+    }
 }
 
 private struct LibraryTile: View {
@@ -467,8 +519,9 @@ private struct TileForm: View {
                             .frame(maxHeight: 160)
                             .accessibilityLabel("Image de couverture")
                     }
+                    let pickerTitle = cover == nil ? "Choisir une image" : "Changer l’image"
                     PhotosPicker(selection: $photo, matching: .images) {
-                        Label(cover == nil ? "Choisir une image" : "Changer l’image", systemImage: "photo")
+                        Label(pickerTitle, systemImage: "photo")
                     }
                     if isLoadingCover {
                         ProgressView("Chargement de l’image")
