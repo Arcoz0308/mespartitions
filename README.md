@@ -1,0 +1,28 @@
+# Mes Partitions
+
+Lecteur de partitions chorales pour iPad, conçu pour la répétition hors ligne. La page garde une présentation proche du papier. À terme, le lecteur fait ressortir ta voix et te permet de suivre son contour sans perdre les paroles ni les autres pupitres.
+
+## État du projet
+
+Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient quatre partitions SATB, dont trois avec les paroles sous les notes.
+
+Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile ou de déplacer un morceau. Le lecteur affiche des pages A4 portrait et permet d’enregistrer des notes de prononciation.
+
+La sélection de voix, les guides, les annotations au stylet et les sauts musicaux sont décrits dans le plan.
+
+## Lancer l’app
+
+1. Ouvre [Xcode](https://developer.apple.com/xcode/) (26 ou plus récent) et termine sa configuration initiale.
+2. Ouvre `MesPartitions.xcodeproj` et sélectionne le schéma **MesPartitions**.
+3. Choisis un simulateur iPad avec iPadOS 26 ou plus récent, puis lance avec **⌘R**. Le runtime iOS est disponible dans **Xcode → Settings → Components**.
+4. Pour ton iPad, sélectionne-le comme destination, puis choisis ton équipe dans **Signing & Capabilities**. Adapte l’identifiant `com.mespartitions.reader` dans `App.xcconfig` si Xcode te le demande.
+
+Le moteur de rendu est inclus dans le projet. Xcode suffit pour compiler. Pour essayer le flux complet, importe `MesPartitions/Resources/Exemple.musicxml` depuis Fichiers, ouvre la copie importée, ajoute une note dans **Prononciation**, ferme la partition puis rouvre-la.
+
+## Documentation
+
+- [Produit](docs/PRODUIT.md) — usage, périmètre et règles musicales.
+- [Architecture](docs/ARCHITECTURE.md) — composants et coordination entre SwiftUI et le rendu.
+- [Plan](docs/PLAN.md) — ordre des jalons et critères de validation.
+- [Préparer une partition](docs/IMPORT.md) — du papier au fichier à lire sur l’iPad.
+- [Partitions de démonstration](docs/PARTITIONS.md) — provenance de l’édition CC0 et contenu des exemples.

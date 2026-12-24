@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  background: #efeeeb;
+  --engraving-width: 800px;
+  --page-margin: 12px;
+}
+
+body {
+  margin: 0;
+  padding: var(--page-margin);
+}
+
+#score {
+  width: var(--engraving-width);
+  margin-inline: auto;
+}
+
+#score.is-rendered {
+  width: min(
+    100%,
+    var(--engraving-width),
+    max(1px, calc((100dvh - 2 * var(--page-margin)) * 210 / 297))
+  );
+}
+
+#score > div {
+  background: white;
+  margin-bottom: var(--page-margin);
+}
+
+#score > div:last-child {
+  margin-bottom: 0;
+}
+
+#score.is-rendered > div > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

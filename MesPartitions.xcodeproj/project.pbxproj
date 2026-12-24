@@ -1,0 +1,200 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		100000000000000000000001 /* MesPartitionsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* MesPartitionsApp.swift */; };
+		100000000000000000000002 /* Score.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* Score.swift */; };
+		100000000000000000000003 /* MusicXMLImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* MusicXMLImport.swift */; };
+		100000000000000000000004 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000004 /* LibraryView.swift */; };
+		100000000000000000000005 /* ScoreReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000005 /* ScoreReaderView.swift */; };
+		100000000000000000000006 /* Exemple.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* Exemple.musicxml */; };
+		100000000000000000000007 /* Renderer in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* Renderer */; };
+		100000000000000000000008 /* BWV269.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* BWV269.musicxml */; };
+		100000000000000000000018 /* AmazingGrace.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000018 /* AmazingGrace.musicxml */; };
+		100000000000000000000019 /* StilleNacht.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* StilleNacht.musicxml */; };
+		100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000020 /* OComeAllYeFaithful.musicxml */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		200000000000000000000001 /* MesPartitionsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MesPartitionsApp.swift; sourceTree = "<group>"; };
+		200000000000000000000002 /* Score.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Score.swift; sourceTree = "<group>"; };
+		200000000000000000000003 /* MusicXMLImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicXMLImport.swift; sourceTree = "<group>"; };
+		200000000000000000000004 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		200000000000000000000005 /* ScoreReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreReaderView.swift; sourceTree = "<group>"; };
+		200000000000000000000006 /* Exemple.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Exemple.musicxml; sourceTree = "<group>"; };
+		200000000000000000000007 /* Renderer */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Renderer; sourceTree = "<group>"; };
+		200000000000000000000008 /* MesPartitions.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MesPartitions.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000009 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		200000000000000000000010 /* BWV269.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = BWV269.musicxml; sourceTree = "<group>"; };
+		200000000000000000000018 /* AmazingGrace.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = AmazingGrace.musicxml; sourceTree = "<group>"; };
+		200000000000000000000019 /* StilleNacht.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = StilleNacht.musicxml; sourceTree = "<group>"; };
+		200000000000000000000020 /* OComeAllYeFaithful.musicxml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = OComeAllYeFaithful.musicxml; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		300000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		400000000000000000000001 = {
+			isa = PBXGroup;
+			children = (400000000000000000000002 /* MesPartitions */, 200000000000000000000009 /* App.xcconfig */, 400000000000000000000006 /* Products */);
+			sourceTree = "<group>";
+		};
+		400000000000000000000002 /* MesPartitions */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000001 /* MesPartitionsApp.swift */,
+				400000000000000000000003 /* Library */,
+				400000000000000000000004 /* Reader */,
+				400000000000000000000005 /* Resources */,
+			);
+			path = MesPartitions;
+			sourceTree = "<group>";
+		};
+		400000000000000000000003 /* Library */ = {
+			isa = PBXGroup;
+			children = (200000000000000000000002 /* Score.swift */, 200000000000000000000003 /* MusicXMLImport.swift */, 200000000000000000000004 /* LibraryView.swift */);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		400000000000000000000004 /* Reader */ = {
+			isa = PBXGroup;
+			children = (200000000000000000000005 /* ScoreReaderView.swift */);
+			path = Reader;
+			sourceTree = "<group>";
+		};
+		400000000000000000000005 /* Resources */ = {
+			isa = PBXGroup;
+			children = (200000000000000000000006 /* Exemple.musicxml */, 200000000000000000000010 /* BWV269.musicxml */, 200000000000000000000018 /* AmazingGrace.musicxml */, 200000000000000000000019 /* StilleNacht.musicxml */, 200000000000000000000020 /* OComeAllYeFaithful.musicxml */, 200000000000000000000007 /* Renderer */);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		400000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (200000000000000000000008 /* MesPartitions.app */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		500000000000000000000001 /* MesPartitions */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 800000000000000000000002 /* Target build configurations */;
+			buildPhases = (300000000000000000000002 /* Sources */, 300000000000000000000001 /* Frameworks */, 300000000000000000000003 /* Resources */);
+			buildRules = ();
+			dependencies = ();
+			name = MesPartitions;
+			productName = MesPartitions;
+			productReference = 200000000000000000000008 /* MesPartitions.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		600000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				TargetAttributes = { 500000000000000000000001 = { CreatedOnToolsVersion = 26.0; }; };
+			};
+			buildConfigurationList = 800000000000000000000001 /* Project build configurations */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = fr;
+			hasScannedForEncodings = 0;
+			knownRegions = (fr, Base);
+			mainGroup = 400000000000000000000001;
+			productRefGroup = 400000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (500000000000000000000001 /* MesPartitions */);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		300000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000006 /* Exemple.musicxml in Resources */, 100000000000000000000008 /* BWV269.musicxml in Resources */, 100000000000000000000018 /* AmazingGrace.musicxml in Resources */, 100000000000000000000019 /* StilleNacht.musicxml in Resources */, 100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */, 100000000000000000000007 /* Renderer in Resources */);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		300000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000000000000000000001 /* MesPartitionsApp.swift in Sources */,
+				100000000000000000000002 /* Score.swift in Sources */,
+				100000000000000000000003 /* MusicXMLImport.swift in Sources */,
+				100000000000000000000004 /* LibraryView.swift in Sources */,
+				100000000000000000000005 /* ScoreReaderView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		700000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		700000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		700000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 200000000000000000000009 /* App.xcconfig */;
+			buildSettings = {};
+			name = Debug;
+		};
+		700000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 200000000000000000000009 /* App.xcconfig */;
+			buildSettings = {};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		800000000000000000000001 /* Project build configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (700000000000000000000001 /* Debug */, 700000000000000000000002 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		800000000000000000000002 /* Target build configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (700000000000000000000003 /* Debug */, 700000000000000000000004 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 600000000000000000000001 /* Project object */;
+}
