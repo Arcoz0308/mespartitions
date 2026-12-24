@@ -6,11 +6,18 @@ Lecteur de partitions chorales pour iPad, conçu pour la répétition hors ligne
 
 Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient cinq partitions SATB libres et deux pages originales : une étude à quatre portées et un extrait où ténor, baryton et basse partagent la même portée.
 
-Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier, et permet d’enregistrer des notes de prononciation.
+Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier, une page par écran.
 
 Le menu **Ma voix** met un pupitre en avant : ses notes restent noires, les autres passent en gris et un guide fin relie ses notes. La voix est mémorisée pour chaque morceau. Le même menu règle le guide pour toutes les partitions : gris, couleur (bleu quand la voix monte, rouge quand elle descend) ou sans.
 
-Les annotations au stylet et les sauts musicaux sont décrits dans le plan.
+Dans le lecteur :
+
+- **Tourner les pages :** glisse, touche le bord gauche ou droit de l’écran, utilise les flèches en haut ou une pédale Bluetooth. Le numéro de page s’affiche entre les flèches et ouvre la liste des pages.
+- **Numéros de mesure :** le bouton **#** les affiche tous, puis les masque.
+- **Repères :** un appui long sur une mesure ajoute un rappel ou un lien vers une autre mesure. Toucher un lien mène à l’arrivée, brièvement surlignée. Le bouton **Repères** liste le tout, va à une mesure par son numéro et contient les notes de prononciation du morceau.
+- **Annoter :** l’Apple Pencil écrit directement sur la page. Le bouton **Annoter** affiche la palette d’outils.
+
+La détection automatique des reprises est décrite dans le plan.
 
 ## Lancer l’app
 
@@ -19,7 +26,7 @@ Les annotations au stylet et les sauts musicaux sont décrits dans le plan.
 3. Choisis un simulateur iPad avec iPadOS 26 ou plus récent, puis lance avec **⌘R**. Le runtime iOS est disponible dans **Xcode → Settings → Components**.
 4. Pour ton iPad, sélectionne-le comme destination, puis choisis ton équipe dans **Signing & Capabilities**. Adapte l’identifiant `com.mespartitions.reader` dans `App.xcconfig` si Xcode te le demande.
 
-Le moteur de rendu est inclus dans le projet. Xcode suffit pour compiler. Pour essayer le flux complet, importe `MesPartitions/Resources/Exemple.musicxml` depuis Fichiers, ouvre la copie importée, ajoute une note dans **Prononciation**, ferme la partition puis rouvre-la.
+Le moteur de rendu est inclus dans le projet. Xcode suffit pour compiler. Pour essayer le flux complet, importe `MesPartitions/Resources/Exemple.musicxml` depuis Fichiers, ouvre la copie importée, ajoute une note dans **Repères → Notes de prononciation**, ferme la partition puis rouvre-la.
 
 ## Tests
 
