@@ -58,6 +58,24 @@ body {
   display: none;
 }
 
+/* Repères : rappel en jaune, lien en bleu. */
+.mark rect {
+  fill: #fff0b3;
+}
+
+.mark text {
+  font: 600 18px system-ui, sans-serif;
+  fill: #4d3800;
+}
+
+.mark.is-link rect {
+  fill: #0067d6;
+}
+
+.mark.is-link text {
+  fill: white;
+}
+
 .measure-flash {
   fill: #ffcc00;
   opacity: 0;

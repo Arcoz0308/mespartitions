@@ -14,11 +14,33 @@ struct ScoreMeasure: Decodable {
     let page: Int
 }
 
+/// Repère tel qu'il est dessiné sur la partition.
+struct DisplayedMark: Equatable {
+    let id: UUID
+    let measure: Int
+    let text: String
+    let destination: Int?
+}
+
+/// Ce que l'utilisateur vient de toucher et qui demande un éditeur.
+enum MarkRequest: Identifiable {
+    case add(measure: Int)
+    case edit(UUID)
+
+    var id: String {
+        switch self {
+        case .add(let measure): "add-\(measure)"
+        case .edit(let id): id.uuidString
+        }
+    }
+}
+
 /// Réglages d'affichage appliqués à la partition sans relancer la gravure.
 struct ReaderDisplay: Equatable {
     var voiceID: String?
     var guideStyle = GuideStyle.gray
     var showsMeasureNumbers = false
+    var marks: [DisplayedMark] = []
 }
 
 struct ScorePageView: UIViewRepresentable {
@@ -46,6 +68,7 @@ final class ReaderController: NSObject {
     private(set) var page = 0
     private(set) var isLoading = true
     private(set) var loadError: String?
+    var markRequest: MarkRequest?
 
     @ObservationIgnored private var webView: WKWebView?
     @ObservationIgnored private var title = ""
@@ -91,11 +114,19 @@ final class ReaderController: NSObject {
 
     private func applyDisplay() async throws {
         try await call(
-            "window.selectVoice(voice, guide); window.showMeasureNumbers(numbers);",
+            "window.selectVoice(voice, guide); window.showMeasureNumbers(numbers); window.showMarks(marks);",
             [
                 "voice": display.voiceID ?? NSNull(),
                 "guide": display.guideStyle.rawValue,
-                "numbers": display.showsMeasureNumbers
+                "numbers": display.showsMeasureNumbers,
+                "marks": display.marks.map { mark in
+                    [
+                        "id": mark.id.uuidString,
+                        "measure": mark.measure,
+                        "text": mark.text,
+                        "isLink": mark.destination != nil
+                    ] as [String: Any]
+                }
             ]
         )
     }
@@ -149,6 +180,27 @@ final class ReaderController: NSObject {
         scrollView.setContentOffset(CGPoint(x: x, y: 0), animated: animated)
     }
 
+    /// Va à une mesure et la souligne. Avec un zoom, la mesure est ramenée au centre.
+    func go(toMeasure index: Int) {
+        guard measures.indices.contains(index) else { return }
+        go(toPage: measures[index].page)
+        Task {
+            let result = try? await call(
+                "return JSON.stringify(window.revealMeasure(index));", ["index": index]
+            )
+            guard isZoomed, let scrollView = webView?.scrollView,
+                  let json = result as? String,
+                  let frame = try? JSONDecoder().decode(CGRect.Web.self, from: Data(json.utf8)).rect
+            else { return }
+            let zoom = scrollView.zoomScale
+            let size = scrollView.bounds.size
+            let slot = size.width * zoom
+            let x = min(max(frame.midX * zoom - size.width / 2, CGFloat(page) * slot), CGFloat(page + 1) * slot - size.width)
+            let y = min(max(frame.midY * zoom - size.height / 2, 0), scrollView.contentSize.height - size.height)
+            scrollView.setContentOffset(CGPoint(x: x, y: y), animated: !UIAccessibility.isReduceMotionEnabled)
+        }
+    }
+
     fileprivate func layoutDidChange() {
         alignPage(animated: false)
     }
@@ -171,11 +223,55 @@ final class ReaderController: NSObject {
         let tap = UITapGestureRecognizer(target: self, action: #selector(didTap))
         tap.delegate = self
         webView.addGestureRecognizer(tap)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(didLongPress))
+        press.delegate = self
+        webView.addGestureRecognizer(press)
+    }
+
+    private struct TouchedItem: Decodable {
+        var mark: UUID?
+        var measure: Int?
+    }
+
+    private func item(under gesture: UIGestureRecognizer) async -> TouchedItem? {
+        guard let scrollView = webView?.scrollView else { return nil }
+        let point = gesture.location(in: scrollView)
+        let zoom = scrollView.zoomScale
+        let result = try? await call(
+            "return JSON.stringify(window.itemAt(x, y));", ["x": point.x / zoom, "y": point.y / zoom]
+        )
+        return try? JSONDecoder().decode(TouchedItem.self, from: Data((result as? String ?? "").utf8))
+    }
+
+    @objc private func didLongPress(_ press: UILongPressGestureRecognizer) {
+        guard press.state == .began, !isLoading else { return }
+        Task {
+            guard let item = await item(under: press) else { return }
+            if let id = item.mark {
+                markRequest = .edit(id)
+            } else if let measure = item.measure {
+                markRequest = .add(measure: measure)
+            } else {
+                return
+            }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
     }
 
     @objc private func didTap(_ tap: UITapGestureRecognizer) {
-        guard let webView, !isZoomed else { return }
-        turnPage(atEdge: tap.location(in: webView).x, width: webView.bounds.width)
+        guard let webView, !isLoading else { return }
+        let x = tap.location(in: webView).x
+        Task {
+            if let id = await item(under: tap)?.mark, let mark = display.marks.first(where: { $0.id == id }) {
+                if let destination = mark.destination {
+                    go(toMeasure: destination)
+                } else {
+                    markRequest = .edit(id)
+                }
+            } else if !isZoomed {
+                turnPage(atEdge: x, width: webView.bounds.width)
+            }
+        }
     }
 
     /// Toucher le bord droit ou gauche de l'écran tourne la page.

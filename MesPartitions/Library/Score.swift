@@ -13,11 +13,30 @@ final class Score {
     var sampleID: String?
     var details: String?
     @Attribute(.externalStorage) var cover: Data?
+    @Relationship(deleteRule: .cascade, inverse: \ScoreMark.score) var marks: [ScoreMark] = []
 
     init(title: String, musicXML: Data) {
         self.title = title
         self.importedAt = .now
         self.musicXML = musicXML
+    }
+}
+
+/// Rappel écrit ou lien vers une autre mesure, posé sur une mesure de la partition.
+@Model
+final class ScoreMark {
+    var id: UUID = UUID()
+    /// Position de la mesure dans la partition : un numéro imprimé peut se répéter.
+    var measure: Int
+    var text: String
+    /// Mesure d'arrivée d'un lien. `nil` : simple rappel.
+    var destination: Int?
+    var score: Score?
+
+    init(measure: Int, text: String, destination: Int?) {
+        self.measure = measure
+        self.text = text
+        self.destination = destination
     }
 }
 

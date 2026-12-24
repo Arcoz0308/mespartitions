@@ -10,6 +10,7 @@ const score = document.getElementById('score');
 let display;
 let staves = [];
 let measures = [];
+let marks = [];
 
 window.renderScore = async (base64, title) => {
   const parsedScore = parse(base64);
@@ -45,6 +46,31 @@ window.renderScore = async (base64, title) => {
 
 window.showMeasureNumbers = isOn => {
   score.classList.toggle('shows-numbers', isOn);
+};
+
+/** Pose les repères au-dessus de leur mesure. `list` : { id, measure, text, isLink }. */
+window.showMarks = list => {
+  score.querySelectorAll('.mark').forEach(element => element.remove());
+  marks = [];
+  for (const mark of list) {
+    const measure = measures[mark.measure];
+    if (measure) marks.push({ id: mark.id, page: measure.page, frame: drawMark(mark, measure) });
+  }
+};
+
+/** Repère ou mesure sous un point de la page web. */
+window.itemAt = (x, y) => {
+  const sheets = pages();
+  const page = sheets.findIndex(svg => contains(documentFrame(svg), x, y));
+  if (page < 0) return null;
+  const frame = documentFrame(sheets[page]);
+  const scale = sheets[page].viewBox.baseVal.width / frame.width;
+  const [left, top] = [(x - frame.x) * scale, (y - frame.y) * scale];
+  const mark = marks.find(item => item.page === page && contains(item.frame, left, top, 12));
+  if (mark) return { mark: mark.id };
+  const measure = measures.findIndex(item => item.page === page && contains(
+    { x: item.x, y: item.top, width: item.width, height: item.bottom - item.top }, left, top, 0, 30));
+  return measure < 0 ? null : { measure };
 };
 
 /** Souligne brièvement une mesure et renvoie son cadre dans la page web. */
@@ -258,7 +284,48 @@ function drawMeasureNumbers() {
     });
     label.textContent = measure.number;
     measure.svg.append(label);
+    const baseline = Number(label.getAttribute('y'));
+    measure.numberFrame = { x: measure.x, y: baseline - 14, width: right - measure.x, height: 16 };
   }
+}
+
+function drawMark({ text, isLink }, measure) {
+  const group = svgElement('g', { class: isLink ? 'mark is-link' : 'mark' });
+  const shape = svgElement('rect', { rx: 7 });
+  const label = svgElement('text', {});
+  const title = text.replace(/\s+/g, ' ').trim();
+  label.textContent = (title.length > 40 ? `${title.slice(0, 39)}…` : title) + (isLink ? ' →' : '');
+  group.append(shape, label);
+  measure.svg.append(group);
+
+  const width = label.getComputedTextLength() + 16;
+  const height = 26;
+  const pageWidth = measure.svg.viewBox.baseVal.width;
+  const x = Math.max(10, Math.min(measure.numberFrame.x + measure.numberFrame.width + 6, pageWidth - width - 10));
+  const frame = { x, y: skyline(measure, x, x + width) - height - 4, width, height };
+  // Un repère se place au-dessus des numéros et des autres repères, sans les couvrir.
+  const obstacles = [
+    ...measures.filter(item => item.page === measure.page).map(item => item.numberFrame),
+    ...marks.filter(item => item.page === measure.page).map(item => item.frame)
+  ].sort((a, b) => b.y - a.y);
+  for (const obstacle of obstacles) {
+    if (overlaps(frame, obstacle)) frame.y = obstacle.y - height - 2;
+  }
+  frame.y = Math.max(2, frame.y);
+
+  for (const [key, value] of Object.entries(frame)) shape.setAttribute(key, value);
+  label.setAttribute('x', frame.x + 8);
+  label.setAttribute('y', frame.y + 19);
+  return frame;
+}
+
+function overlaps(a, b) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+function contains(frame, x, y, padX = 0, padY = padX) {
+  return x >= frame.x - padX && x <= frame.x + frame.width + padX
+    && y >= frame.y - padY && y <= frame.y + frame.height + padY;
 }
 
 function svgElement(name, attributes) {

@@ -25,7 +25,7 @@ struct ScoreReaderView: View {
     @AppStorage("guideStyle") private var guideStyle = GuideStyle.gray
     @AppStorage("showsMeasureNumbers") private var showsMeasureNumbers = false
     @State private var reader = ReaderController()
-    @State private var isShowingPronunciation = false
+    @State private var isShowingMarks = false
 
     var body: some View {
         Group {
@@ -37,7 +37,8 @@ struct ScoreReaderView: View {
                     display: ReaderDisplay(
                         voiceID: score?.voiceID,
                         guideStyle: guideStyle,
-                        showsMeasureNumbers: showsMeasureNumbers
+                        showsMeasureNumbers: showsMeasureNumbers,
+                        marks: displayedMarks
                     )
                 )
                 .opacity(reader.loadError == nil ? 1 : 0)
@@ -59,6 +60,20 @@ struct ScoreReaderView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .background { pedalShortcuts }
+        .sheet(item: $reader.markRequest) { request in
+            if let score {
+                NavigationStack {
+                    switch request {
+                    case .add(let measure):
+                        MarkEditor(score: score, measures: reader.measures, measure: measure)
+                    case .edit(let id):
+                        if let mark = score.marks.first(where: { $0.id == id }) {
+                            MarkEditor(score: score, measures: reader.measures, measure: mark.measure, mark: mark)
+                        }
+                    }
+                }
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
                 pageControls
@@ -72,15 +87,22 @@ struct ScoreReaderView: View {
                     voiceMenu(for: score)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Prononciation", systemImage: "text.bubble") {
-                        isShowingPronunciation = true
+                    Button("Repères", systemImage: "bookmark") {
+                        isShowingMarks = true
                     }
-                    .sheet(isPresented: $isShowingPronunciation) {
-                        PronunciationView(score: score)
+                    .disabled(reader.measures.isEmpty)
+                    .popover(isPresented: $isShowingMarks) {
+                        MarksPanel(score: score, reader: reader)
                     }
                 }
             }
         }
+    }
+
+    private var displayedMarks: [DisplayedMark] {
+        (score?.marks ?? [])
+            .sorted { ($0.measure, $0.id.uuidString) < ($1.measure, $1.id.uuidString) }
+            .map { DisplayedMark(id: $0.id, measure: $0.measure, text: $0.text, destination: $0.destination) }
     }
 
     @ViewBuilder
@@ -147,61 +169,5 @@ struct ScoreReaderView: View {
             }
         }
         .disabled(reader.voices.isEmpty)
-    }
-}
-
-private struct PronunciationView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-    let score: Score
-
-    @State private var draft = ""
-    @State private var saveError: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextEditor(text: $draft)
-                        .frame(minHeight: 160)
-                        .accessibilityLabel("Notes de prononciation")
-                } footer: {
-                    Text("Note la mesure et les sons qui te servent de repères.")
-                }
-            }
-            .navigationTitle("Prononciation")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", action: save)
-                }
-            }
-            .onAppear { draft = score.pronunciation }
-            .alert(
-                "Annotation non enregistrée",
-                isPresented: Binding(
-                    get: { saveError != nil },
-                    set: { if !$0 { saveError = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(saveError ?? "")
-            }
-        }
-    }
-
-    private func save() {
-        score.pronunciation = draft
-        do {
-            try modelContext.save()
-            dismiss()
-        } catch {
-            modelContext.rollback()
-            saveError = error.localizedDescription
-        }
     }
 }
