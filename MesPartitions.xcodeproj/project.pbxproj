@@ -25,6 +25,10 @@
 		100000000000000000000026 /* LibraryCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000026 /* LibraryCollection.swift */; };
 		100000000000000000000027 /* VoicePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000027 /* VoicePlayer.swift */; };
 		100000000000000000000028 /* Piano in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000028 /* Piano */; };
+		100000000000000000000029 /* ZipArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000029 /* ZipArchive.swift */; };
+		100000000000000000000030 /* LibraryBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000030 /* LibraryBackup.swift */; };
+		100000000000000000000031 /* SetlistPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000031 /* SetlistPicker.swift */; };
+		100000000000000000000032 /* MesPartitionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000032 /* MesPartitionsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +53,11 @@
 		200000000000000000000026 /* LibraryCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCollection.swift; sourceTree = "<group>"; };
 		200000000000000000000027 /* VoicePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePlayer.swift; sourceTree = "<group>"; };
 		200000000000000000000028 /* Piano */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Piano; sourceTree = "<group>"; };
+		200000000000000000000029 /* ZipArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchive.swift; sourceTree = "<group>"; };
+		200000000000000000000030 /* LibraryBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryBackup.swift; sourceTree = "<group>"; };
+		200000000000000000000031 /* SetlistPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlistPicker.swift; sourceTree = "<group>"; };
+		200000000000000000000032 /* MesPartitionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MesPartitionsTests.swift; sourceTree = "<group>"; };
+		200000000000000000000033 /* MesPartitionsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MesPartitionsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,7 +67,7 @@
 /* Begin PBXGroup section */
 		400000000000000000000001 = {
 			isa = PBXGroup;
-			children = (400000000000000000000002 /* MesPartitions */, 200000000000000000000009 /* App.xcconfig */, 400000000000000000000006 /* Products */);
+			children = (400000000000000000000002 /* MesPartitions */, 400000000000000000000007 /* Tests */, 200000000000000000000009 /* App.xcconfig */, 400000000000000000000006 /* Products */);
 			sourceTree = "<group>";
 		};
 		400000000000000000000002 /* MesPartitions */ = {
@@ -74,7 +83,7 @@
 		};
 		400000000000000000000003 /* Library */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000002 /* Score.swift */, 200000000000000000000003 /* MusicXMLImport.swift */, 200000000000000000000004 /* LibraryView.swift */, 200000000000000000000026 /* LibraryCollection.swift */);
+			children = (200000000000000000000002 /* Score.swift */, 200000000000000000000003 /* MusicXMLImport.swift */, 200000000000000000000004 /* LibraryView.swift */, 200000000000000000000026 /* LibraryCollection.swift */, 200000000000000000000029 /* ZipArchive.swift */, 200000000000000000000030 /* LibraryBackup.swift */, 200000000000000000000031 /* SetlistPicker.swift */);
 			path = Library;
 			sourceTree = "<group>";
 		};
@@ -92,11 +101,35 @@
 		};
 		400000000000000000000006 /* Products */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000008 /* MesPartitions.app */);
+			children = (200000000000000000000008 /* MesPartitions.app */, 200000000000000000000033 /* MesPartitionsTests.xctest */);
 			name = Products;
 			sourceTree = "<group>";
 		};
+		400000000000000000000007 /* Tests */ = {
+			isa = PBXGroup;
+			children = (200000000000000000000032 /* MesPartitionsTests.swift */);
+			path = Tests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
+
+/* Begin PBXContainerItemProxy section */
+		900000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 600000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 500000000000000000000001;
+			remoteInfo = MesPartitions;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		900000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 500000000000000000000001 /* MesPartitions */;
+			targetProxy = 900000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXNativeTarget section */
 		500000000000000000000001 /* MesPartitions */ = {
@@ -110,6 +143,17 @@
 			productReference = 200000000000000000000008 /* MesPartitions.app */;
 			productType = "com.apple.product-type.application";
 		};
+		500000000000000000000002 /* MesPartitionsTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 800000000000000000000003 /* Test build configurations */;
+			buildPhases = (300000000000000000000004 /* Sources */);
+			buildRules = ();
+			dependencies = (900000000000000000000002 /* PBXTargetDependency */);
+			name = MesPartitionsTests;
+			productName = MesPartitionsTests;
+			productReference = 200000000000000000000033 /* MesPartitionsTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -117,7 +161,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				TargetAttributes = { 500000000000000000000001 = { CreatedOnToolsVersion = 26.0; }; };
+				TargetAttributes = { 500000000000000000000001 = { CreatedOnToolsVersion = 26.0; }; 500000000000000000000002 = { CreatedOnToolsVersion = 26.0; TestTargetID = 500000000000000000000001; }; };
 			};
 			buildConfigurationList = 800000000000000000000001 /* Project build configurations */;
 			compatibilityVersion = "Xcode 14.0";
@@ -128,7 +172,7 @@
 			productRefGroup = 400000000000000000000006 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (500000000000000000000001 /* MesPartitions */);
+			targets = (500000000000000000000001 /* MesPartitions */, 500000000000000000000002 /* MesPartitionsTests */);
 		};
 /* End PBXProject section */
 
@@ -156,7 +200,16 @@
 				100000000000000000000023 /* ReaderController.swift in Sources */,
 				100000000000000000000024 /* ScoreMarks.swift in Sources */,
 				100000000000000000000025 /* InkLayer.swift in Sources */,
+				100000000000000000000029 /* ZipArchive.swift in Sources */,
+				100000000000000000000030 /* LibraryBackup.swift in Sources */,
+				100000000000000000000031 /* SetlistPicker.swift in Sources */,
 			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		300000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000032 /* MesPartitionsTests.swift in Sources */);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
@@ -200,6 +253,34 @@
 			buildSettings = {};
 			name = Release;
 		};
+		700000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mespartitions.reader.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 2;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MesPartitions.app/MesPartitions";
+			};
+			name = Debug;
+		};
+		700000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mespartitions.reader.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 2;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MesPartitions.app/MesPartitions";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -212,6 +293,12 @@
 		800000000000000000000002 /* Target build configurations */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (700000000000000000000003 /* Debug */, 700000000000000000000004 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		800000000000000000000003 /* Test build configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (700000000000000000000005 /* Debug */, 700000000000000000000006 /* Release */);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};

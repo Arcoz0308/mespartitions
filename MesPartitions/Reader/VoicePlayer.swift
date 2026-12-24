@@ -30,6 +30,8 @@ final class VoicePlayer {
 
     @ObservationIgnored private var playback: VoicePlayback?
     @ObservationIgnored private var audio: AVAudioPlayer?
+    /// Demande en cours de préparation : le son n'existe pas encore, sa position non plus.
+    @ObservationIgnored private var pending: (position: Double, plays: Bool)?
     @ObservationIgnored private var preparation: Task<Void, Never>?
     @ObservationIgnored private var clock: Task<Void, Never>?
 
@@ -41,9 +43,9 @@ final class VoicePlayer {
 
     func setTempo(_ tempo: Int) {
         guard tempo != self.tempo else { return }
-        let position = self.position
+        let (position, plays) = pending ?? (self.position, isPlaying)
         self.tempo = tempo
-        if playback != nil { prepare(at: position, plays: isPlaying || isPreparing) }
+        if playback != nil { prepare(at: position, plays: plays) }
     }
 
     func play(from measure: Int? = nil) {
@@ -73,6 +75,7 @@ final class VoicePlayer {
         clock?.cancel()
         audio?.stop()
         audio = nil
+        pending = nil
         playback = nil
         measure = nil
         isPlaying = false
@@ -96,6 +99,7 @@ final class VoicePlayer {
         audio = nil
         isPlaying = false
         isPreparing = true
+        pending = (position, plays)
         let speed = speed
         preparation = Task {
             let sound = await Task.detached(priority: .userInitiated) {
@@ -103,6 +107,7 @@ final class VoicePlayer {
             }.value
             guard !Task.isCancelled else { return }
             isPreparing = false
+            pending = nil
             do {
                 let audio = try AVAudioPlayer(data: sound.get())
                 audio.prepareToPlay()

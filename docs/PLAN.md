@@ -16,6 +16,7 @@
 
 - Écrire à l’Apple Pencil sur l’iPad : tracé, gomme, paume posée sur l’écran, pages tournées au doigt. Le simulateur ne teste l’encre qu’à la souris.
 - Essayer une pédale Bluetooth.
+- Vérifier que l’écran reste allumé pendant toute une lecture.
 
 ## Extraits de référence
 

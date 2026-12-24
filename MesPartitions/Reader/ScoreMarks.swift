@@ -105,7 +105,10 @@ private struct MeasureField: View {
             .keyboardType(.numbersAndPunctuation)
             .submitLabel(.go)
             .onSubmit(onSubmit)
-            .onChange(of: number) { selection = matches.first }
+            .onChange(of: number) {
+                // À l'ouverture, le numéro reprend une mesure déjà choisie : la garder.
+                if selection.map(matches.contains) != true { selection = matches.first }
+            }
             .onAppear {
                 if let selection, measures.indices.contains(selection) { number = measures[selection].number }
             }
@@ -125,7 +128,7 @@ private struct MeasureField: View {
 
     private var matches: [Int] {
         let wanted = number.trimmingCharacters(in: .whitespaces)
-        return measures.indices.filter { measures[$0].number == wanted }
+        return measures.indices.filter { measures[$0].carries(wanted) }
     }
 }
 
@@ -195,7 +198,14 @@ struct MarkEditor: View {
             }
             isReady = true
         }
+        .interactiveDismissDisabled(hasChanges)
         .saveErrorAlert($saveError)
+    }
+
+    private var hasChanges: Bool {
+        guard isReady else { return false }
+        let arrival = kind == .link ? destination : nil
+        return trimmedText != mark?.text ?? "" || arrival != mark?.destination
     }
 
     private var trimmedText: String {
@@ -236,6 +246,7 @@ private struct PronunciationEditor: View {
     let score: Score
 
     @State private var draft = ""
+    @State private var isCancelled = false
     @State private var saveError: String?
 
     var body: some View {
@@ -253,13 +264,20 @@ private struct PronunciationEditor: View {
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Annuler") { dismiss() }
+                Button("Annuler") {
+                    isCancelled = true
+                    dismiss()
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Enregistrer", action: save)
             }
         }
         .onAppear { draft = score.pronunciation }
+        // Toucher hors du panneau le ferme sans prévenir : le texte est gardé, sauf après « Annuler ».
+        .onDisappear {
+            if !isCancelled, draft != score.pronunciation { save() }
+        }
         .saveErrorAlert($saveError)
     }
 

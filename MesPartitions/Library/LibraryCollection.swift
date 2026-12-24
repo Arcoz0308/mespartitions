@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftData
 import SwiftUI
 
@@ -205,9 +206,12 @@ private struct LibraryArtwork: View {
     let width: CGFloat
     let height: CGFloat
 
+    @Environment(\.displayScale) private var displayScale
+    @State private var loaded: UIImage?
+
     var body: some View {
         Group {
-            if let cover = item.cover, let image = UIImage(data: cover) {
+            if let cover = item.cover, let image = CoverCache.image(for: cover, isSmall: isSmall) ?? loaded {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -225,5 +229,41 @@ private struct LibraryArtwork: View {
             }
         }
         .accessibilityHidden(true)
+        .task(id: item.cover) {
+            guard let cover = item.cover else { return loaded = nil }
+            loaded = await CoverCache.load(cover, isSmall: isSmall, scale: displayScale)
+        }
+    }
+
+    private var isSmall: Bool { height < 60 }
+}
+
+/// Couvertures réduites à leur taille d'affichage, décodées hors du fil principal et gardées en mémoire.
+@MainActor
+private enum CoverCache {
+    private static let tiles = NSCache<NSData, UIImage>()
+    private static let rows = NSCache<NSData, UIImage>()
+
+    static func image(for cover: Data, isSmall: Bool) -> UIImage? {
+        (isSmall ? rows : tiles).object(forKey: cover as NSData)
+    }
+
+    static func load(_ cover: Data, isSmall: Bool, scale: CGFloat) async -> UIImage? {
+        if let image = image(for: cover, isSmall: isSmall) { return image }
+        guard let image = await decode(cover, pixels: (isSmall ? 80 : 500) * scale) else { return nil }
+        (isSmall ? rows : tiles).setObject(image, forKey: cover as NSData)
+        return image
+    }
+
+    @concurrent
+    private static func decode(_ cover: Data, pixels: CGFloat) async -> UIImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels
+        ]
+        guard let source = CGImageSourceCreateWithData(cover as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
     }
 }

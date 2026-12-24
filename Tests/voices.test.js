@@ -54,6 +54,22 @@ test('noms des pupitres', () => {
   assert.deepEqual(Voices.roleNames('Alto', 'G', 1), ['Alto']);
 });
 
+test('un accompagnement ne prend pas le nom d’un pupitre', () => {
+  for (const name of ['Piano', 'Orgue', 'Piano (portée 1)', 'Violoncello', 'Cor']) assert.ok(Voices.isInstrument(name), name);
+  for (const name of ['Soprano', 'Alto', 'Chœur', 'Ténor / Basse', 'Coro', 'Voix', '']) assert.ok(!Voices.isInstrument(name), name);
+  assert.deepEqual(Voices.roleNames('Piano (portée 1)', 'G', 2, true), ['Piano (portée 1) 1', 'Piano (portée 1) 2']);
+});
+
+test('encodage du document XML', () => {
+  const encoding = text => Voices.xmlEncoding(Uint8Array.from(text, character => character.charCodeAt(0)));
+  assert.equal(encoding('<?xml version="1.0" encoding="ISO-8859-1"?><a/>'), 'ISO-8859-1');
+  assert.equal(encoding("<?xml version='1.0' encoding='UTF-8'?><a/>"), 'UTF-8');
+  assert.equal(encoding('<?xml version="1.0"?><a encoding="ISO-8859-1"/>'), 'utf-8');
+  assert.equal(encoding('<?xml version="1.0" encoding="UTF-16"?><a/>'), 'utf-8');
+  assert.equal(encoding('\xFF\xFE<\0'), 'utf-16le');
+  assert.equal(encoding('\0<\0?'), 'utf-16be');
+});
+
 test('écoute : tempo, liaisons et silences', () => {
   const tied = at(1, 4, 6, 60);
   tied.notes[0].tied = true;

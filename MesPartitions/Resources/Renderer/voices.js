@@ -14,6 +14,11 @@ const Voices = (() => {
   };
   const SINGLE_VOICE = /^(sopran|mezzo|alt|contralt|t[ée]nor|bar[iy]t|bass)/i;
 
+  const INSTRUMENT = new RegExp('^(piano|klavier|clavier|clavecin|cembalo|harpsichord|keyboard|synth|'
+    + 'org(ue|an|el)|continuo|accomp|harp|guitar|viol|alto [àa] cordes|cello|'
+    + 'contreba|double bass|fl[ûu]te|oboe|hautbois|clarinet|basson|bassoon|cor\\b|horn|tromp|trumpet|'
+    + 'tromb|tuba|saxo|timpani|timbales|percu|drum|batterie|string|cordes|orchest)', 'i');
+
   /** Voix écrites de haut en bas ; à défaut de croisement net, l'ordre MusicXML. */
   function orderedVoices(entries) {
     const ids = [...new Set(entries.map(entry => entry.voice))];
@@ -72,8 +77,16 @@ const Voices = (() => {
     return slotsByOnset(entries).reduce((most, { slots }) => Math.max(most, slots.length), 0);
   }
 
-  function roleNames(partName, clef, slotCount) {
+  /** Accompagnement, d'après le nom de la partie. */
+  function isInstrument(partName) {
+    return INSTRUMENT.test((partName || '').trim());
+  }
+
+  function roleNames(partName, clef, slotCount, isAccompaniment = false) {
     const name = (partName || '').trim();
+    if (isAccompaniment) {
+      return slotCount <= 1 ? [name] : Array.from({ length: slotCount }, (_, index) => `${name} ${index + 1}`);
+    }
     const pieces = name.split(/\s*(?:[/,&+]|\bet\b|\band\b)\s*/i).filter(Boolean);
     if (pieces.length > 1 && pieces.length >= slotCount) return pieces;
     if (slotCount <= 1) return [name || 'Voix'];
@@ -156,7 +169,18 @@ const Voices = (() => {
     };
   }
 
-  return { line, maximumSlots, playback, roleNames, slotIndex };
+  /** Encodage d'un document XML : sa marque d'ordre, sa forme, puis sa déclaration. */
+  function xmlEncoding(bytes) {
+    const [first, second] = bytes;
+    if ((first === 0xFF && second === 0xFE) || (first === 0x3C && second === 0)) return 'utf-16le';
+    if ((first === 0xFE && second === 0xFF) || (first === 0 && second === 0x3C)) return 'utf-16be';
+    const start = String.fromCharCode(...bytes.slice(0, 200));
+    const declared = /^(?:\xEF\xBB\xBF)?<\?xml[^>]*?encoding\s*=\s*["']([\w.:-]+)["']/.exec(start)?.[1];
+    // Le texte vient d'être lu octet par octet : une déclaration UTF-16 serait fausse.
+    return declared && !/^utf-?16/i.test(declared) ? declared : 'utf-8';
+  }
+
+  return { isInstrument, line, maximumSlots, playback, roleNames, slotIndex, xmlEncoding };
 })();
 
 if (typeof module !== 'undefined') module.exports = Voices;

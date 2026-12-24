@@ -15,6 +15,7 @@ final class InkLayer: NSObject, PKCanvasViewDelegate {
     private var drawings: [Int: PKDrawing]
     private var canvases: [Int: PKCanvasView] = [:]
     private var pageFrames: [CGRect] = []
+    private var pagesPerScreen = 1
     private var currentPage = 0
     private var isActive = false
 
@@ -28,10 +29,11 @@ final class InkLayer: NSObject, PKCanvasViewDelegate {
         toolPicker.colorUserInterfaceStyle = .light
     }
 
-    /// `frames` : cadres des pages dans la page web, sans zoom.
-    func setPageFrames(_ frames: [CGRect]) {
-        pageFrames = frames
+    func setLayout(_ layout: PageLayout) {
+        pageFrames = layout.pages.map(\.rect)
+        pagesPerScreen = layout.columns
         updateCanvases()
+        updateToolPicker()
     }
 
     func show(page: Int) {
@@ -51,9 +53,12 @@ final class InkLayer: NSObject, PKCanvasViewDelegate {
         updateToolPicker()
     }
 
-    /// Garde une toile pour la page affichée et ses voisines seulement.
+    private var visiblePages: Range<Int> { currentPage..<currentPage + pagesPerScreen }
+
+    /// Garde une toile pour les pages affichées et leurs voisines seulement.
     private func updateCanvases() {
-        let needed = pageFrames.indices.filter { abs($0 - currentPage) <= 1 }
+        let nearby = visiblePages.lowerBound - pagesPerScreen..<visiblePages.upperBound + pagesPerScreen
+        let needed = pageFrames.indices.filter(nearby.contains)
         for (page, canvas) in canvases where !needed.contains(page) {
             toolPicker.removeObserver(canvas)
             canvas.removeFromSuperview()
@@ -113,7 +118,7 @@ final class InkLayer: NSObject, PKCanvasViewDelegate {
 
     private func updateToolPicker() {
         for (page, canvas) in canvases {
-            toolPicker.setVisible(isActive && page == currentPage, forFirstResponder: canvas)
+            toolPicker.setVisible(isActive && visiblePages.contains(page), forFirstResponder: canvas)
         }
         guard let canvas = canvases[currentPage] else { return }
         if isActive {

@@ -40,6 +40,25 @@ body {
   height: auto;
 }
 
+/* En paysage, deux pages par écran. */
+#score.is-spread > div {
+  flex-basis: 50vw;
+}
+
+/* Nombre impair : la dernière page garde sa place à gauche. */
+#score.is-spread > div:last-child:nth-child(odd) {
+  flex-basis: 100vw;
+  grid-template-columns: 50vw 50vw;
+}
+
+#score.is-spread > div > svg {
+  width: min(
+    calc(50vw - 1.5 * var(--page-margin)),
+    var(--engraving-width),
+    max(1px, calc((100dvh - 2 * var(--page-margin)) * 210 / 297))
+  );
+}
+
 /* Numéros de mesure : ceux de l'édition, en début de ligne, ou tous à la demande. */
 .measure-number {
   display: none;

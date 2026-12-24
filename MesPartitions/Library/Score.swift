@@ -12,11 +12,14 @@ final class Score {
     var group: ScoreGroup?
     /// Place dans l'ordre choisi à la main. À égalité, la plus récente passe devant.
     var position: Int = 0
+    /// Page affichée quand la lecture s'est arrêtée.
+    var lastPage: Int = 0
     var sampleID: String?
     var details: String?
     @Attribute(.externalStorage) var cover: Data?
     @Relationship(deleteRule: .cascade, inverse: \ScoreMark.score) var marks: [ScoreMark] = []
     @Relationship(deleteRule: .cascade, inverse: \PageInk.score) var ink: [PageInk] = []
+    @Relationship(deleteRule: .cascade, inverse: \SetlistEntry.score) var setlistEntries: [SetlistEntry] = []
 
     init(title: String, musicXML: Data) {
         self.title = title
@@ -56,6 +59,7 @@ final class PageInk {
     }
 }
 
+/// Dossier, ou liste de concert quand `isSetlist` est vrai.
 @Model
 final class ScoreGroup {
     var name: String
@@ -64,9 +68,42 @@ final class ScoreGroup {
     var position: Int = 0
     var details: String?
     @Attribute(.externalStorage) var cover: Data?
+    /// Une liste de concert cite des partitions qui restent dans leur dossier.
+    var isSetlist: Bool = false
+    @Relationship(deleteRule: .cascade, inverse: \SetlistEntry.setlist) var entries: [SetlistEntry] = []
 
-    init(name: String, colorName: String) {
+    init(name: String, colorName: String, isSetlist: Bool = false) {
         self.name = name
         self.colorName = colorName
+        self.isSetlist = isSetlist
+    }
+
+    /// Partitions d'une liste de concert, dans l'ordre du programme.
+    var program: [Score] {
+        entries.sorted { $0.position < $1.position }.compactMap(\.score)
+    }
+
+    /// Fixe le programme d'une liste de concert, dans l'ordre donné.
+    func setProgram(_ scores: [Score]) {
+        let kept = Dictionary(entries.compactMap { entry in entry.score.map { ($0.persistentModelID, entry) } }) { first, _ in first }
+        let program = scores.enumerated().map { position, score in
+            let entry = kept[score.persistentModelID] ?? SetlistEntry(score: score)
+            entry.position = position
+            return entry
+        }
+        for entry in entries where !program.contains(entry) { entry.modelContext?.delete(entry) }
+        entries = program
+    }
+}
+
+/// Place d'une partition dans une liste de concert.
+@Model
+final class SetlistEntry {
+    var position: Int = 0
+    var score: Score?
+    var setlist: ScoreGroup?
+
+    init(score: Score) {
+        self.score = score
     }
 }

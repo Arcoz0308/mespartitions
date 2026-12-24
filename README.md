@@ -6,7 +6,7 @@ Lecteur de partitions chorales pour iPad, conçu pour la répétition hors ligne
 
 Les dossiers et les partitions apparaissent en deux colonnes de tuiles carrées. Les dossiers créés et les partitions importées peuvent avoir une description et une couverture choisie dans Photos. Le dossier **Exemples** contient cinq partitions SATB libres et deux pages originales : une étude à quatre portées et un extrait où ténor, baryton et basse partagent la même portée.
 
-Tu peux importer un MusicXML non compressé depuis Fichiers et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier, une page par écran.
+Tu peux importer un ou plusieurs MusicXML (`.musicxml`, `.xml` ou `.mxl`) depuis Fichiers, ou en ouvrir un directement avec Mes Partitions, et créer des dossiers colorés. Un appui long permet de modifier une tuile, de déplacer un morceau ou de le supprimer. Le lecteur affiche des pages A4 portrait, avec une taille de musique proche du papier : une page par écran en portrait, deux en paysage. Il rouvre chaque morceau à la dernière page lue et garde l’écran allumé.
 
 Le menu **Ma voix** met un pupitre en avant : ses notes restent noires, les autres passent en gris et un guide fin relie ses notes. La voix est mémorisée pour chaque morceau. Le même menu règle le guide pour toutes les partitions : gris, couleur (bleu quand la voix monte, rouge quand elle descend) ou sans.
 
@@ -14,6 +14,10 @@ Dans la bibliothèque :
 
 - **Modifier :** le bouton **…** d’un dossier ou d’une partition change son titre, sa description et son image. Un dossier a aussi une couleur.
 - **Affichage :** tuiles ou liste compacte, ordre choisi à la main ou alphabétique. Passer en ordre alphabétique n’efface pas l’ordre choisi, qui se modifie avec **Réorganiser…**.
+- **Rechercher :** le champ de l’accueil cherche dans les titres, les descriptions et les noms de dossier.
+- **Listes de concert :** **+ → Nouvelle liste de concert** range des partitions dans l’ordre du programme, sans les sortir de leur dossier. Dans le lecteur, tourner après la dernière page ouvre le morceau suivant.
+- **Remplacer le fichier :** le bouton **…** d’une partition importe une nouvelle version en gardant la voix, les repères et l’encre. Il peut aussi exporter le MusicXML.
+- **Sauvegarde :** le bouton en forme de disque enregistre toute la bibliothèque, annotations comprises, dans un fichier `.mespartitions`. La restauration ajoute ce qui manque et ne remplace rien.
 
 Dans le lecteur :
 
@@ -41,6 +45,8 @@ La règle d’attribution des notes aux pupitres se teste avec Node, sans dépen
 ```bash
 node --test Tests/
 ```
+
+L’import, la sauvegarde, les listes de concert et l’écoute se testent dans Xcode avec **⌘U**, sur un simulateur iPad.
 
 ## Documentation
 

@@ -18,12 +18,29 @@ enum GuideStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// Page affichée à l'ouverture d'une partition.
+enum StartPage: Hashable {
+    /// Celle où la lecture s'était arrêtée.
+    case remembered
+    case first, last
+}
+
+/// Partition voisine dans une liste de concert.
+struct ReaderNeighbor {
+    let title: String
+    let open: () -> Void
+}
+
 struct ScoreReaderView: View {
     let title: String
     let musicXML: Data?
     var score: Score? = nil
+    var start = StartPage.remembered
+    var previous: ReaderNeighbor?
+    var next: ReaderNeighbor?
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("guideStyle") private var guideStyle = GuideStyle.gray
     @AppStorage("showsMeasureNumbers") private var showsMeasureNumbers = false
     @State private var reader = ReaderController()
@@ -45,6 +62,7 @@ struct ScoreReaderView: View {
                         showsMeasureNumbers: showsMeasureNumbers,
                         marks: displayedMarks
                     ),
+                    startPage: { startPage },
                     loadDrawings: loadDrawings,
                     onDraw: { page, drawing in save(drawing, onPage: page) }
                 )
@@ -73,9 +91,12 @@ struct ScoreReaderView: View {
                 PlayerBar(
                     player: player,
                     voiceName: selectedVoice?.name ?? "Toutes les voix",
-                    measureNumber: player.measure.map { reader.measures[$0].number },
+                    measureNumber: player.measure.map(measureNumber),
                     onPlay: resume,
-                    onRestart: { player.play(from: 0) },
+                    onRestart: {
+                        player.play(from: 0)
+                        reader.go(toPage: 0)
+                    },
                     onClose: stopListening
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -92,6 +113,11 @@ struct ScoreReaderView: View {
                 Task { @MainActor in player.pause() }
             }
         }
+        .onAppear {
+            reader.onTurnPastEnd = { step in (step > 0 ? next : previous)?.open() }
+        }
+        .onChange(of: reader.page) { _, page in score?.lastPage = page }
+        .onChange(of: scenePhase) { _, phase in if phase != .background { reader.reloadIfNeeded() } }
         .onDisappear(perform: stopListening)
         .alert("Écoute impossible", isPresented: Binding(
             get: { player.error != nil }, set: { if !$0 { player.error = nil } }
@@ -121,18 +147,18 @@ struct ScoreReaderView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Toggle("Numéros de mesure", systemImage: "number", isOn: $showsMeasureNumbers)
-                    .disabled(reader.measures.isEmpty)
+                    .disabled(!reader.isReady)
             }
             ToolbarItem(placement: .primaryAction) {
                 Toggle("Écouter", systemImage: "pianokeys", isOn: Binding(
                     get: { isListening }, set: { $0 ? startListening() : stopListening() }
                 ))
-                .disabled(reader.measures.isEmpty)
+                .disabled(!reader.isReady)
             }
             if let score {
                 ToolbarItem(placement: .primaryAction) {
                     Toggle("Annoter", systemImage: "pencil.tip.crop.circle", isOn: $reader.isAnnotating)
-                        .disabled(reader.measures.isEmpty)
+                        .disabled(!reader.isReady)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     voiceMenu(for: score)
@@ -141,7 +167,7 @@ struct ScoreReaderView: View {
                     Button("Repères", systemImage: "bookmark") {
                         isShowingMarks = true
                     }
-                    .disabled(reader.measures.isEmpty)
+                    .disabled(!reader.isReady)
                     .popover(isPresented: $isShowingMarks) {
                         MarksPanel(score: score, reader: reader)
                     }
@@ -150,7 +176,19 @@ struct ScoreReaderView: View {
         }
     }
 
+    private var startPage: Int {
+        switch start {
+        case .remembered: score?.lastPage ?? 0
+        case .first: 0
+        case .last: .max
+        }
+    }
+
     // MARK: Écoute
+
+    private func measureNumber(at index: Int) -> String {
+        reader.measures.indices.contains(index) ? reader.measures[index].number : "?"
+    }
 
     private var selectedVoice: ScoreVoice? {
         reader.voices.first { $0.id == score?.voiceID }
@@ -185,7 +223,7 @@ struct ScoreReaderView: View {
 
     /// Reprend là où la lecture s'est arrêtée, ou en haut de la page affichée si elle a changé.
     private func resume() {
-        if let measure = player.measure, reader.measures[measure].page == reader.page {
+        if let measure = player.measure, reader.isVisible(measure: measure) {
             player.play()
         } else {
             player.play(from: reader.firstVisibleMeasure)
@@ -226,22 +264,33 @@ struct ScoreReaderView: View {
     private var pageControls: some View {
         Button("Page précédente", systemImage: "chevron.left") { reader.turnPage(by: -1) }
             .keyboardShortcut(.leftArrow, modifiers: [])
-            .disabled(reader.page == 0)
+            .disabled(!reader.isReady || (reader.page == 0 && previous == nil))
         Menu {
             Picker("Page", selection: Binding(get: { reader.page }, set: { reader.go(toPage: $0) })) {
                 ForEach(0..<reader.pageCount, id: \.self) { page in
                     Text("Page \(page + 1)").tag(page)
                 }
             }
+            if let previous {
+                Button("Précédente : \(previous.title)", systemImage: "backward.end", action: previous.open)
+            }
+            if let next {
+                Button("Suivante : \(next.title)", systemImage: "forward.end", action: next.open)
+            }
         } label: {
-            Text("\(reader.page + 1) / \(max(1, reader.pageCount))")
+            Text("\(pageNumbers) / \(max(1, reader.pageCount))")
                 .monospacedDigit()
         }
-        .accessibilityLabel("Page \(reader.page + 1) sur \(max(1, reader.pageCount))")
-        .disabled(reader.pageCount < 2)
+        .accessibilityLabel("Page \(pageNumbers) sur \(max(1, reader.pageCount))")
+        .disabled(!reader.isReady || (reader.pageCount < 2 && previous == nil && next == nil))
         Button("Page suivante", systemImage: "chevron.right") { reader.turnPage(by: 1) }
             .keyboardShortcut(.rightArrow, modifiers: [])
-            .disabled(reader.page + 1 >= reader.pageCount)
+            .disabled(!reader.isReady || (reader.isAtEnd && next == nil))
+    }
+
+    private var pageNumbers: String {
+        let pages = reader.visiblePages
+        return pages.count > 1 ? "\(pages.lowerBound + 1)–\(pages.upperBound)" : "\(pages.lowerBound + 1)"
     }
 
     /// Les pédales Bluetooth se présentent comme un clavier : flèches ou touches de page.
@@ -285,6 +334,6 @@ struct ScoreReaderView: View {
                 Text(selected?.name ?? "Ma voix")
             }
         }
-        .disabled(reader.voices.isEmpty)
+        .disabled(reader.voices.isEmpty || !reader.isReady)
     }
 }

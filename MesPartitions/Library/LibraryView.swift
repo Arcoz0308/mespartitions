@@ -18,10 +18,15 @@ struct LibraryView: View {
     @AppStorage("sampleOrder") private var sampleOrder = ""
 
     @State private var path: [LibraryDestination] = []
-    @State private var importGroup: ScoreGroup?
-    @State private var isImporting = false
+    @State private var query = ""
+    @State private var fileRequest = FileRequest.scores(nil)
+    @State private var isPickingFile = false
+    @State private var isWorking = false
+    @State private var exported: ExportedFile?
+    @State private var pendingReplacement: Score?
+    @State private var choosingProgram: ScoreGroup?
     @State private var editing: TileEditor?
-    @State private var libraryError: String?
+    @State private var notice: String?
     @State private var pendingDeletion: Deletion?
     @State private var reordering: LibraryFolder?
 
@@ -34,10 +39,9 @@ struct LibraryView: View {
         SampleScore(id: "EtudePupitres", title: "Étude de pupitres", details: "Quatre portées · Triolets"),
         SampleScore(id: "Exemple", title: "Exemple choral", details: "Ténor, baryton et basse sur une portée")
     ]
-    private static let allowedTypes: [UTType] = [
-        UTType(importedAs: "com.recordare.musicxml.uncompressed", conformingTo: .xml),
-        .xml
-    ]
+
+    private var folders: [ScoreGroup] { groups.filter { !$0.isSetlist } }
+    private var setlists: [ScoreGroup] { groups.filter(\.isSetlist) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -54,19 +58,51 @@ struct LibraryView: View {
         .sheet(item: $reordering) { folder in
             ReorderView(items: manualItems(in: folder)) { saveOrder($0, in: folder) }
         }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: Self.allowedTypes) {
-            importScore($0)
+        .sheet(item: $choosingProgram) { setlist in
+            SetlistPicker(choices: setlistChoices, selection: setlist.program.map(\.persistentModelID)) { scores in
+                setlist.setProgram(scores)
+                saveLibrary()
+            }
         }
+        .fileImporter(
+            isPresented: $isPickingFile,
+            allowedContentTypes: fileRequest.types,
+            allowsMultipleSelection: fileRequest.allowsSeveralFiles,
+            onCompletion: receiveFiles
+        )
+        .fileExporter(
+            isPresented: Binding(get: { exported != nil }, set: { if !$0 { exported = nil } }),
+            document: exported,
+            contentType: exported?.type ?? .musicXML,
+            defaultFilename: exported?.name
+        ) { result in
+            if case .failure(let error) = result { notice = error.localizedDescription }
+        }
+        .onOpenURL(perform: open)
+        .onChange(of: path) {
+            // Une partition reste lisible sans qu'il faille toucher l'écran.
+            if case .score = path.last {
+                UIApplication.shared.isIdleTimerDisabled = true
+            } else {
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
+        }
+        .overlay {
+            if isWorking {
+                ProgressView().controlSize(.large).padding(32).glassEffect(.regular, in: .rect(cornerRadius: 24))
+            }
+        }
+        .disabled(isWorking)
         .alert(
             "Bibliothèque",
             isPresented: Binding(
-                get: { libraryError != nil },
-                set: { if !$0 { libraryError = nil } }
+                get: { notice != nil },
+                set: { if !$0 { notice = nil } }
             )
         ) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(libraryError ?? "")
+            Text(notice ?? "")
         }
         .alert(
             pendingDeletion?.title ?? "",
@@ -81,28 +117,61 @@ struct LibraryView: View {
         } message: { deletion in
             Text(deletion.message)
         }
+        .alert(
+            "Remplacer le fichier ?",
+            isPresented: Binding(
+                get: { pendingReplacement != nil },
+                set: { if !$0 { pendingReplacement = nil } }
+            ),
+            presenting: pendingReplacement
+        ) { score in
+            Button("Choisir un fichier") { pickFiles(for: .replacement(score)) }
+            Button("Annuler", role: .cancel) {}
+        } message: { score in
+            Text("La nouvelle version prendra la place de « \(score.title) ». Les repères restent sur la même mesure et l’encre au même endroit de la page : vérifie-les si la mise en page a changé.")
+        }
     }
 
     // MARK: Écrans
 
     private var homeView: some View {
-        collection(of: .home)
-            .navigationTitle("Mes Partitions")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) { displayMenu(for: .home) }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button("Nouveau dossier", systemImage: "folder.badge.plus") {
-                            editing = .newGroup
-                        }
-                        Button("Importer une partition", systemImage: "arrow.down.document") {
-                            beginImport(into: nil)
-                        }
-                    } label: {
-                        Label("Ajouter", systemImage: "plus")
+        Group {
+            if wantedText.isEmpty {
+                collection(of: .home)
+            } else if searchResults.isEmpty {
+                ContentUnavailableView.search(text: wantedText)
+            } else {
+                LibraryCollection(items: searchResults, layout: layout, onReorder: nil)
+            }
+        }
+        .navigationTitle("Mes Partitions")
+        .searchable(text: $query, prompt: "Rechercher une partition")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu("Sauvegarde", systemImage: "externaldrive") {
+                    Button("Sauvegarder la bibliothèque…", systemImage: "square.and.arrow.up", action: backUp)
+                    Button("Restaurer une sauvegarde…", systemImage: "square.and.arrow.down") {
+                        pickFiles(for: .backup)
                     }
                 }
             }
+            ToolbarItem(placement: .primaryAction) { displayMenu(for: .home) }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Nouveau dossier", systemImage: "folder.badge.plus") {
+                        editing = .newGroup(isSetlist: false)
+                    }
+                    Button("Nouvelle liste de concert", systemImage: "music.note.list") {
+                        editing = .newGroup(isSetlist: true)
+                    }
+                    Button("Importer des partitions", systemImage: "arrow.down.document") {
+                        pickFiles(for: .scores(nil))
+                    }
+                } label: {
+                    Label("Ajouter", systemImage: "plus")
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -116,15 +185,61 @@ struct LibraryView: View {
                 }
         case .folder(.group(let id)):
             if let group = groups.first(where: { $0.persistentModelID == id }) {
-                scoreList(title: group.name, group: group)
+                if group.isSetlist {
+                    setlistView(group)
+                } else {
+                    scoreList(title: group.name, group: group)
+                }
             } else {
                 ContentUnavailableView("Dossier introuvable", systemImage: "folder")
             }
         case .folder:
             scoreList(title: "Sans dossier", group: nil)
-        case .score(let score):
-            ScoreReaderView(title: score.title, musicXML: score.musicXML, score: score)
-                .id(score.persistentModelID)
+        case .score(let reading):
+            ScoreReaderView(
+                title: reading.score.title, musicXML: reading.score.musicXML, score: reading.score,
+                start: reading.start, previous: neighbor(of: reading, by: -1), next: neighbor(of: reading, by: 1)
+            )
+            .id(reading.score.persistentModelID)
+        }
+    }
+
+    /// Partition voisine dans la liste de concert. La précédente s'ouvre sur sa dernière page.
+    private func neighbor(of reading: Reading, by step: Int) -> ReaderNeighbor? {
+        guard let setlist = reading.setlist else { return nil }
+        let program = setlist.program
+        guard let place = program.firstIndex(of: reading.score), program.indices.contains(place + step) else { return nil }
+        let score = program[place + step]
+        return ReaderNeighbor(title: score.title) {
+            path[path.count - 1] = .score(Reading(score: score, setlist: setlist, start: step > 0 ? .first : .last))
+        }
+    }
+
+    private func setlistView(_ setlist: ScoreGroup) -> some View {
+        Group {
+            if setlist.program.isEmpty {
+                ContentUnavailableView {
+                    Label("Cette liste est vide", systemImage: "music.note.list")
+                } description: {
+                    Text("Ajoute les partitions du concert, dans l’ordre. Elles restent aussi dans leur dossier.")
+                } actions: {
+                    Button("Choisir des partitions", systemImage: "plus") { choosingProgram = setlist }
+                        .buttonStyle(.bordered)
+                }
+            } else {
+                collection(of: .group(setlist.persistentModelID))
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(setlist.name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Modifier la liste", systemImage: "pencil") { editing = .group(setlist) }
+            }
+            ToolbarItem(placement: .primaryAction) { displayMenu(for: .group(setlist.persistentModelID)) }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Choisir des partitions", systemImage: "plus") { choosingProgram = setlist }
+            }
         }
     }
 
@@ -138,7 +253,7 @@ struct LibraryView: View {
                 } description: {
                     Text("Ajoute une partition MusicXML depuis Fichiers.")
                 } actions: {
-                    Button("Importer", systemImage: "plus") { beginImport(into: group) }
+                    Button("Importer", systemImage: "plus") { pickFiles(for: .scores(group)) }
                         .buttonStyle(.bordered)
                 }
             } else {
@@ -155,17 +270,24 @@ struct LibraryView: View {
             }
             ToolbarItem(placement: .primaryAction) { displayMenu(for: folder) }
             ToolbarItem(placement: .primaryAction) {
-                Button("Importer", systemImage: "plus") { beginImport(into: group) }
+                Button("Importer", systemImage: "plus") { pickFiles(for: .scores(group)) }
             }
         }
     }
 
     private func collection(of folder: LibraryFolder) -> some View {
-        LibraryCollection(
-            items: sorted(manualItems(in: folder)),
+        let isManual = sort == .manual || setlist(folder) != nil
+        return LibraryCollection(
+            items: isManual ? manualItems(in: folder) : alphabetical(manualItems(in: folder)),
             layout: layout,
-            onReorder: sort == .manual ? { saveOrder($0, in: folder) } : nil
+            onReorder: isManual ? { saveOrder($0, in: folder) } : nil
         )
+    }
+
+    /// Liste de concert affichée par cet écran. Son ordre est toujours celui du programme.
+    private func setlist(_ folder: LibraryFolder) -> ScoreGroup? {
+        guard case .group(let id) = folder else { return nil }
+        return setlists.first { $0.persistentModelID == id }
     }
 
     private func displayMenu(for folder: LibraryFolder) -> some View {
@@ -175,13 +297,15 @@ struct LibraryView: View {
                 Label("Liste compacte", systemImage: "list.bullet").tag(LibraryLayout.compact)
             }
             .pickerStyle(.inline)
-            Picker("Tri", selection: $sort) {
-                Label("Mon ordre", systemImage: "hand.draw").tag(LibrarySort.manual)
-                Label("Ordre alphabétique", systemImage: "textformat").tag(LibrarySort.alphabetical)
+            if setlist(folder) == nil {
+                Picker("Tri", selection: $sort) {
+                    Label("Mon ordre", systemImage: "hand.draw").tag(LibrarySort.manual)
+                    Label("Ordre alphabétique", systemImage: "textformat").tag(LibrarySort.alphabetical)
+                }
+                .pickerStyle(.inline)
             }
-            .pickerStyle(.inline)
             Button("Réorganiser…", systemImage: "arrow.up.arrow.down") {
-                sort = .manual
+                if setlist(folder) == nil { sort = .manual }
                 reordering = folder
             }
         }
@@ -190,18 +314,49 @@ struct LibraryView: View {
     // MARK: Contenu
 
     /// Le tri alphabétique ne change que l'affichage : l'ordre choisi à la main reste enregistré.
-    private func sorted(_ items: [LibraryItem]) -> [LibraryItem] {
-        guard sort == .alphabetical else { return items }
-        return items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    private func alphabetical(_ items: [LibraryItem]) -> [LibraryItem] {
+        items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private func manualItems(in folder: LibraryFolder) -> [LibraryItem] {
         switch folder {
         case .home: folderItems
         case .samples: orderedSamples.map(item(for:))
-        case .ungrouped: scores(in: nil).map(item(for:))
-        case .group(let id): scores(in: groups.first { $0.persistentModelID == id }).map(item(for:))
+        case .ungrouped: scores(in: nil).map { item(for: $0) }
+        case .group(let id):
+            if let setlist = setlist(folder) {
+                setlist.program.map { item(for: $0, in: setlist) }
+            } else {
+                scores(in: groups.first { $0.persistentModelID == id }).map { item(for: $0) }
+            }
         }
+    }
+
+    private var wantedText: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Cherche dans les titres, les descriptions et les noms de dossier.
+    private var searchResults: [LibraryItem] {
+        let found = scores.filter { $0.sampleID == nil }.map { score in
+            var item = item(for: score)
+            let details = [score.group?.name, score.details].compactMap(\.self)
+            item.details = details.isEmpty ? nil : details.joined(separator: " · ")
+            return item
+        } + orderedSamples.map(item(for:))
+        return alphabetical(found.filter { "\($0.title) \($0.details ?? "")".localizedStandardContains(wantedText) })
+    }
+
+    private var setlistChoices: [SetlistChoice] {
+        let own = scores.filter { $0.sampleID == nil }.map { score in
+            SetlistChoice(id: score.persistentModelID, title: score.title, details: score.details) { score }
+        }
+        let samples = orderedSamples.map { sample in
+            let saved = scores.first { $0.sampleID == sample.id }
+            return SetlistChoice(
+                id: saved.map { AnyHashable($0.persistentModelID) } ?? AnyHashable(sample.id),
+                title: saved?.title ?? sample.title, details: saved?.details ?? sample.details
+            ) { savedScore(for: sample) }
+        }
+        return (own + samples).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private func scores(in group: ScoreGroup?) -> [Score] {
@@ -229,40 +384,76 @@ struct LibraryView: View {
         let folder = LibraryFolder.group(group.persistentModelID)
         return LibraryItem(
             id: folder, title: group.name, details: group.details, cover: group.cover,
-            symbol: "folder.fill", tint: GroupColor.color(for: group),
+            symbol: group.isSetlist ? "music.note.list" : "folder.fill", tint: GroupColor.color(for: group),
             menu: AnyView(Group {
-                Button("Modifier le dossier", systemImage: "pencil") { editing = .group(group) }
-                Button("Supprimer le dossier", systemImage: "trash", role: .destructive) {
+                let kind = group.isSetlist ? "la liste" : "le dossier"
+                Button("Modifier \(kind)", systemImage: "pencil") { editing = .group(group) }
+                Button("Supprimer \(kind)", systemImage: "trash", role: .destructive) {
                     pendingDeletion = .group(group)
                 }
             })
         ) { path.append(.folder(folder)) }
     }
 
-    private func item(for score: Score) -> LibraryItem {
+    private func item(for score: Score, in setlist: ScoreGroup? = nil) -> LibraryItem {
         LibraryItem(
             id: score.persistentModelID, title: score.title, details: score.details, cover: score.cover,
             tint: GroupColor.color(for: score.group),
-            menu: AnyView(scoreMenu(for: score))
-        ) { path.append(.score(score)) }
+            menu: AnyView(scoreMenu(for: score, in: setlist))
+        ) {
+            // Au concert, un morceau commence toujours par sa première page.
+            path.append(.score(Reading(score: score, setlist: setlist, start: setlist == nil ? .remembered : .first)))
+        }
     }
 
     @ViewBuilder
-    private func scoreMenu(for score: Score) -> some View {
+    private func scoreMenu(for score: Score, in setlist: ScoreGroup?) -> some View {
         Button("Modifier la partition", systemImage: "pencil") { editing = .score(score) }
-        if !groups.isEmpty {
-            Menu("Déplacer", systemImage: "folder") {
-                ForEach(groups) { destination in
-                    Button(destination.name, systemImage: "folder") { move(score, to: destination) }
-                        .disabled(score.group?.persistentModelID == destination.persistentModelID)
+        if let setlist {
+            Button("Retirer de la liste", systemImage: "minus.circle") {
+                setlist.setProgram(setlist.program.filter { $0 != score })
+                saveLibrary()
+            }
+        } else {
+            if score.sampleID == nil, !folders.isEmpty {
+                Menu("Déplacer", systemImage: "folder") {
+                    ForEach(folders) { destination in
+                        Button(destination.name, systemImage: "folder") { move(score, to: destination) }
+                            .disabled(score.group?.persistentModelID == destination.persistentModelID)
+                    }
+                    if score.group != nil {
+                        Button("Sans dossier", systemImage: "folder") { move(score, to: nil) }
+                    }
                 }
-                if score.group != nil {
-                    Button("Sans dossier", systemImage: "folder") { move(score, to: nil) }
+            }
+            setlistMenu { score }
+            if score.sampleID == nil {
+                Button("Remplacer le fichier…", systemImage: "arrow.trianglehead.2.clockwise") {
+                    pendingReplacement = score
+                }
+                Button("Exporter le MusicXML…", systemImage: "square.and.arrow.up") {
+                    exported = ExportedFile(name: score.title, type: .musicXML, data: score.musicXML)
+                }
+                Button("Supprimer la partition", systemImage: "trash", role: .destructive) {
+                    pendingDeletion = .score(score)
                 }
             }
         }
-        Button("Supprimer la partition", systemImage: "trash", role: .destructive) {
-            pendingDeletion = .score(score)
+    }
+
+    /// `score` n'est demandé qu'au toucher : un exemple jamais ouvert n'a pas encore de copie locale.
+    @ViewBuilder
+    private func setlistMenu(for score: @escaping () -> Score?) -> some View {
+        if !setlists.isEmpty {
+            Menu("Ajouter à une liste", systemImage: "music.note.list") {
+                ForEach(setlists) { setlist in
+                    Button(setlist.name, systemImage: "music.note.list") {
+                        guard let score = score(), !setlist.program.contains(score) else { return }
+                        setlist.setProgram(setlist.program + [score])
+                        saveLibrary()
+                    }
+                }
+            }
         }
     }
 
@@ -282,11 +473,14 @@ struct LibraryView: View {
         return LibraryItem(
             id: sample.id, title: saved?.title ?? sample.title, details: saved?.details ?? sample.details,
             cover: saved?.cover, tint: .teal,
-            menu: AnyView(Button("Modifier la partition", systemImage: "pencil") {
-                if let score = savedScore(for: sample) { editing = .score(score) }
+            menu: AnyView(Group {
+                Button("Modifier la partition", systemImage: "pencil") {
+                    if let score = savedScore(for: sample) { editing = .score(score) }
+                }
+                setlistMenu { savedScore(for: sample) }
             })
         ) {
-            if let score = savedScore(for: sample) { path.append(.score(score)) }
+            if let score = savedScore(for: sample) { path.append(.score(Reading(score: score))) }
         }
     }
 
@@ -295,6 +489,12 @@ struct LibraryView: View {
     private func saveOrder(_ items: [LibraryItem], in folder: LibraryFolder) {
         if folder == .samples {
             sampleOrder = items.compactMap { $0.id.base as? String }.joined(separator: ",")
+            return
+        }
+        if let setlist = setlist(folder) {
+            let program = setlist.program
+            setlist.setProgram(items.compactMap { item in program.first { AnyHashable($0.persistentModelID) == item.id } })
+            saveLibrary()
             return
         }
         for (position, item) in items.enumerated() {
@@ -338,7 +538,7 @@ struct LibraryView: View {
             modelContext.insert(score)
             return saveLibrary() ? score : nil
         } catch {
-            libraryError = error.localizedDescription
+            notice = error.localizedDescription
             return nil
         }
     }
@@ -347,8 +547,8 @@ struct LibraryView: View {
         _ editor: TileEditor, title: String, details: String?, color: GroupColor, cover: Data?
     ) -> Bool {
         switch editor {
-        case .newGroup:
-            let group = ScoreGroup(name: title, colorName: color.rawValue)
+        case .newGroup(let isSetlist):
+            let group = ScoreGroup(name: title, colorName: color.rawValue, isSetlist: isSetlist)
             group.details = details
             group.cover = cover
             group.position = ([samplesPosition, ungroupedPosition] + groups.map(\.position)).max()! + 1
@@ -379,23 +579,120 @@ struct LibraryView: View {
         saveLibrary()
     }
 
-    private func beginImport(into group: ScoreGroup?) {
-        importGroup = group
-        isImporting = true
+    // MARK: Fichiers
+
+    private func pickFiles(for request: FileRequest) {
+        fileRequest = request
+        isPickingFile = true
     }
 
-    private func importScore(_ result: Result<URL, Error>) {
-        defer { importGroup = nil }
+    private func receiveFiles(_ result: Result<[URL], Error>) {
         do {
-            let url = try result.get()
-            let data = try MusicXMLImport.read(from: url)
-            let score = Score(title: url.deletingPathExtension().lastPathComponent, musicXML: data)
-            score.position = firstPosition(in: importGroup)
-            score.group = importGroup
-            modelContext.insert(score)
-            saveLibrary()
+            let urls = try result.get()
+            guard let first = urls.first else { return }
+            switch fileRequest {
+            case .scores(let group):
+                Task {
+                    let imported = await importScores(from: urls, into: group)
+                    // Depuis l'accueil, montre où les partitions sont arrivées.
+                    if !imported.isEmpty, path.isEmpty { path.append(.folder(.ungrouped)) }
+                }
+            case .replacement(let score): replaceFile(of: score, with: first)
+            case .backup: restore(from: first)
+            }
         } catch {
-            libraryError = error.localizedDescription
+            notice = error.localizedDescription
+        }
+    }
+
+    /// Fichier ouvert depuis Fichiers, Mail ou AirDrop.
+    private func open(_ url: URL) {
+        if url.pathExtension.lowercased() == UTType.libraryBackup.preferredFilenameExtension {
+            restore(from: url)
+            discardInboxCopy(url)
+            return
+        }
+        Task {
+            let imported = await importScores(from: [url], into: nil)
+            discardInboxCopy(url)
+            if let score = imported.first {
+                path = [.folder(.ungrouped), .score(Reading(score: score))]
+            }
+        }
+    }
+
+    /// Mail et AirDrop déposent une copie dans `Documents/Inbox`, inutile une fois lue.
+    private func discardInboxCopy(_ url: URL) {
+        let inbox = URL.documentsDirectory.appending(path: "Inbox").resolvingSymlinksInPath()
+        if url.resolvingSymlinksInPath().deletingLastPathComponent().pathComponents == inbox.pathComponents {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Importe chaque fichier lisible, dans l'ordre choisi, et signale les autres.
+    private func importScores(from urls: [URL], into group: ScoreGroup?) async -> [Score] {
+        isWorking = true
+        defer { isWorking = false }
+        var imported: [Score] = []
+        var failures: [String] = []
+        for url in urls {
+            do {
+                let data = try await MusicXMLImport.read(from: url)
+                imported.append(Score(title: url.deletingPathExtension().lastPathComponent, musicXML: data))
+            } catch {
+                failures.append(urls.count == 1
+                    ? error.localizedDescription
+                    : "« \(url.lastPathComponent) » : \(error.localizedDescription)")
+            }
+        }
+        let first = firstPosition(in: group) - imported.count + 1
+        for (rank, score) in imported.enumerated() {
+            modelContext.insert(score)
+            score.position = first + rank
+            score.group = group
+        }
+        if !imported.isEmpty, !saveLibrary() { return [] }
+        if !failures.isEmpty { notice = failures.joined(separator: "\n\n") }
+        return imported
+    }
+
+    private func replaceFile(of score: Score, with url: URL) {
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            do {
+                score.musicXML = try await MusicXMLImport.read(from: url)
+                saveLibrary()
+            } catch {
+                notice = error.localizedDescription
+            }
+        }
+    }
+
+    private func backUp() {
+        do {
+            let day = Date.now.formatted(.iso8601.year().month().day())
+            let data = try LibraryBackup(of: modelContext).data()
+            exported = ExportedFile(name: "Mes Partitions \(day)", type: .libraryBackup, data: data)
+        } catch {
+            notice = error.localizedDescription
+        }
+    }
+
+    private func restore(from url: URL) {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let added = try LibraryBackup(data: Data(contentsOf: url)).restore(into: modelContext)
+            guard saveLibrary() else { return }
+            notice = switch added {
+            case 0: "Sauvegarde lue. Toutes ses partitions étaient déjà là."
+            case 1: "Sauvegarde restaurée : 1 partition ajoutée."
+            default: "Sauvegarde restaurée : \(added) partitions ajoutées."
+            }
+        } catch {
+            modelContext.rollback()
+            notice = error.localizedDescription
         }
     }
 
@@ -406,7 +703,7 @@ struct LibraryView: View {
             return true
         } catch {
             modelContext.rollback()
-            libraryError = error.localizedDescription
+            notice = error.localizedDescription
             return false
         }
     }
@@ -420,7 +717,29 @@ private struct SampleScore: Identifiable {
 
 private enum LibraryDestination: Hashable {
     case folder(LibraryFolder)
-    case score(Score)
+    case score(Reading)
+}
+
+/// Partition ouverte, et la liste de concert d'où elle vient.
+private struct Reading: Hashable {
+    let score: Score
+    var setlist: ScoreGroup?
+    var start = StartPage.remembered
+}
+
+/// Ce que le sélecteur de fichiers doit rapporter.
+private enum FileRequest {
+    case scores(ScoreGroup?)
+    case replacement(Score)
+    case backup
+
+    var types: [UTType] {
+        if case .backup = self { [.libraryBackup] } else { MusicXMLImport.types }
+    }
+
+    var allowsSeveralFiles: Bool {
+        if case .scores = self { true } else { false }
+    }
 }
 
 private enum Deletion {
@@ -436,6 +755,7 @@ private enum Deletion {
 
     var message: String {
         switch self {
+        case .group(let group) where group.isSetlist: "Ses partitions restent dans la bibliothèque."
         case .group: "Ses partitions seront conservées dans « Sans dossier »."
         case .score: "La partition et ses annotations seront effacées de cet iPad."
         }
@@ -474,13 +794,13 @@ private enum GroupColor: String, CaseIterable, Identifiable {
 }
 
 private enum TileEditor: Identifiable {
-    case newGroup
+    case newGroup(isSetlist: Bool)
     case group(ScoreGroup)
     case score(Score)
 
     var id: String {
         switch self {
-        case .newGroup: "newGroup"
+        case .newGroup(let isSetlist): "newGroup-\(isSetlist)"
         case .group(let group): "group-\(group.persistentModelID)"
         case .score(let score): "score-\(score.persistentModelID)"
         }
@@ -525,8 +845,8 @@ private struct TileForm: View {
 
     private var heading: String {
         switch editor {
-        case .newGroup: "Nouveau dossier"
-        case .group: "Modifier le dossier"
+        case .newGroup(let isSetlist): isSetlist ? "Nouvelle liste de concert" : "Nouveau dossier"
+        case .group(let group): group.isSetlist ? "Modifier la liste" : "Modifier le dossier"
         case .score: "Modifier la partition"
         }
     }

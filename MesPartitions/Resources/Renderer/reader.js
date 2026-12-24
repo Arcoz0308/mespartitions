@@ -13,7 +13,8 @@ let staves = [];
 let measures = [];
 let marks = [];
 
-window.renderScore = async (base64, title) => {
+/** Grave la partition et affiche la page demandée. */
+window.renderScore = async (base64, title, page) => {
   const parsedScore = parse(base64);
 
   display?.dispose();
@@ -39,11 +40,21 @@ window.renderScore = async (base64, title) => {
   staves = indexStaves(parsedScore);
   measures = indexMeasures();
   drawMeasureNumbers();
+  const layout = window.updateLayout();
+  const target = Math.min(page, layout.pages.length - 1);
+  window.scrollTo(Math.floor(target / layout.columns) * window.innerWidth, 0);
   return {
-    voices: staves.flatMap(staff => staff.roles.map(({ id, name }) => ({ id, name }))),
-    measures: measures.map(({ number, page }) => ({ number, page }))
+    voices: singableStaves().flatMap(staff => staff.roles.map(({ id, name }) => ({ id, name }))),
+    measures: measures.map(({ number, hidden, page }) => ({ number, hidden, page })),
+    layout
   };
 };
+
+/** Pupitres proposés au choix : l'accompagnement n'y figure que s'il est seul. */
+function singableStaves() {
+  const sung = staves.filter(staff => !staff.isInstrument);
+  return sung.length ? sung : staves;
+}
 
 window.showMeasureNumbers = isOn => {
   score.classList.toggle('shows-numbers', isOn);
@@ -111,12 +122,20 @@ window.showPlaying = index => {
   if (measure) measure.svg.prepend(measureFrame(measure, 'measure-playing'));
 };
 
-/** Position des pages, renvoyée à Swift à chaque changement de taille de l'écran. */
-window.pageFrames = () => pages().map(documentFrame);
+/**
+ * Choisit une ou deux pages par écran et renvoie leur position.
+ * Transmis à Swift à chaque changement de taille de l'écran.
+ */
+window.updateLayout = () => {
+  const sheets = pages();
+  const isSpread = sheets.length > 1 && window.matchMedia('(min-aspect-ratio: 4/3)').matches;
+  score.classList.toggle('is-spread', isSpread);
+  return { columns: isSpread ? 2 : 1, pages: sheets.map(documentFrame) };
+};
 
 new ResizeObserver(() => {
   if (score.classList.contains('is-rendered')) {
-    window.webkit?.messageHandlers?.layout?.postMessage(window.pageFrames());
+    window.webkit?.messageHandlers?.layout?.postMessage(window.updateLayout());
   }
 }).observe(document.documentElement);
 
@@ -126,7 +145,7 @@ window.selectVoice = (id, guide) => {
   score.querySelectorAll('.is-other, .has-words').forEach(element => {
     element.classList.remove('is-other', 'has-words');
   });
-  const staff = staves.find(candidate => candidate.roles.some(role => role.id === id));
+  const staff = singableStaves().find(candidate => candidate.roles.some(role => role.id === id));
   if (!staff) return;
 
   const role = staff.roles.findIndex(candidate => candidate.id === id);
@@ -138,13 +157,7 @@ window.selectVoice = (id, guide) => {
 
 function parse(base64) {
   const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
-  let encoding = 'utf-8';
-  if (bytes[0] === 0xFF && bytes[1] === 0xFE) {
-    encoding = 'utf-16le';
-  } else if (bytes[0] === 0xFE && bytes[1] === 0xFF) {
-    encoding = 'utf-16be';
-  }
-  const xml = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  const xml = new TextDecoder(Voices.xmlEncoding(bytes), { fatal: true }).decode(bytes);
   const parsedScore = new DOMParser().parseFromString(xml, 'application/xml');
 
   if (parsedScore.documentElement.localName !== 'score-partwise'
@@ -189,7 +202,7 @@ function indexStaves(parsedScore) {
   const described = describeStaves(parsedScore);
   const measures = display.GraphicSheet.MeasureList;
 
-  return described.map(({ name, clef }, staffIndex) => {
+  return described.map(({ name, clef, hasWords }, staffIndex) => {
     const entries = [];
     const lines = new Set();
     for (const row of measures) {
@@ -204,9 +217,10 @@ function indexStaves(parsedScore) {
         }
       }
     }
-    const names = Voices.roleNames(name, clef, Voices.maximumSlots(entries));
+    const isInstrument = !hasWords && Voices.isInstrument(name);
+    const names = Voices.roleNames(name, clef, Voices.maximumSlots(entries), isInstrument);
     const roles = names.map((roleName, role) => ({ id: `${staffIndex}:${role}/${names.length}`, name: roleName }));
-    return { entries, lines, roles };
+    return { entries, lines, roles, isInstrument };
   }).filter(staff => staff.entries.some(entry => entry.notes.length));
 }
 
@@ -217,13 +231,15 @@ function describeStaves(parsedScore) {
   return [...parsedScore.querySelectorAll('score-partwise > part')].flatMap(part => {
     const count = Math.max(1, ...[...part.querySelectorAll('attributes > staves')]
       .map(element => parseInt(element.textContent, 10) || 1));
+    const hasWords = part.querySelector('lyric') !== null;
     return Array.from({ length: count }, (_, index) => {
       const clef = [...part.querySelectorAll('attributes > clef')]
         .find(element => (element.getAttribute('number') ?? '1') === String(index + 1));
       const name = names.get(part.id) || 'Voix';
       return {
         name: count > 1 ? `${name} (portée ${index + 1})` : name,
-        clef: clef?.querySelector('sign')?.textContent.trim() ?? 'G'
+        clef: clef?.querySelector('sign')?.textContent.trim() ?? 'G',
+        hasWords
       };
     });
   });
@@ -263,18 +279,26 @@ function pages() {
   return [...score.querySelectorAll(':scope > div > svg')];
 }
 
-/** Une mesure est désignée par sa position : deux mesures peuvent porter le même numéro. */
+/**
+ * Une mesure est désignée par sa position : deux mesures peuvent porter le même numéro.
+ * `hidden` contient les numéros des silences regroupés dans la mesure dessinée.
+ */
 function indexMeasures() {
   const sheets = pages();
-  return display.GraphicSheet.MeasureList.map((row, source) => {
+  const drawn = [];
+  display.GraphicSheet.MeasureList.forEach((row, source) => {
     const staves = row.filter(measure => measure?.ParentStaffLine && measure.getSVGGElement?.());
-    if (!staves.length) return null;
+    if (!staves.length) {
+      drawn.at(-1)?.hidden.push(String(display.Sheet.SourceMeasures[source].getPrintedMeasureNumber()));
+      return;
+    }
     const first = staves[0];
     const box = first.PositionAndShape;
     const svg = first.getSVGGElement().ownerSVGElement;
-    return {
+    drawn.push({
       source,
       number: String(first.parentSourceMeasure.getPrintedMeasureNumber()),
+      hidden: [],
       page: sheets.indexOf(svg),
       svg,
       staffLine: first.ParentStaffLine,
@@ -282,8 +306,9 @@ function indexMeasures() {
       width: box.Size.width * 10,
       top: box.AbsolutePosition.y * 10,
       bottom: staves.at(-1).PositionAndShape.AbsolutePosition.y * 10 + 40
-    };
-  }).filter(Boolean);
+    });
+  });
+  return drawn;
 }
 
 function measureFrame(measure, name) {

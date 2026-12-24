@@ -12,7 +12,13 @@ struct ScoreVoice: Identifiable, Decodable {
 /// Mesure gravée. Sa position dans `ReaderController.measures` l'identifie, car un numéro peut se répéter.
 struct ScoreMeasure: Decodable {
     let number: String
+    /// Numéros des silences regroupés avec cette mesure par la gravure.
+    var hidden: [String] = []
     let page: Int
+
+    func carries(_ wanted: String) -> Bool {
+        number == wanted || hidden.contains(wanted)
+    }
 }
 
 /// Repère tel qu'il est dessiné sur la partition.
@@ -49,11 +55,13 @@ struct ScorePageView: UIViewRepresentable {
     let title: String
     let musicXML: Data
     let display: ReaderDisplay
+    /// Page affichée à l'ouverture, ramenée à la dernière si elle n'existe plus.
+    let startPage: () -> Int
     let loadDrawings: () -> [Int: PKDrawing]
     let onDraw: (Int, PKDrawing) -> Void
 
     func makeUIView(context: Context) -> WKWebView {
-        let webView = reader.open(title: title, musicXML: musicXML, display: display)
+        let webView = reader.open(title: title, musicXML: musicXML, display: display, page: startPage())
         reader.addInk(loadDrawings(), onChange: onDraw)
         return webView
     }
@@ -70,6 +78,8 @@ final class ReaderController: NSObject {
     private(set) var voices: [ScoreVoice] = []
     private(set) var measures: [ScoreMeasure] = []
     private(set) var pageCount = 0
+    /// Deux en paysage. `page` désigne alors la page de gauche.
+    private(set) var pagesPerScreen = 1
     private(set) var page = 0 {
         didSet { ink?.show(page: page) }
     }
@@ -83,18 +93,27 @@ final class ReaderController: NSObject {
     /// Pendant l'écoute, toucher une mesure y place la lecture.
     @ObservationIgnored var onMeasureTap: ((Int) -> Void)?
 
+    /// Tourner au-delà de la première page (-1) ou de la dernière (1).
+    @ObservationIgnored var onTurnPastEnd: ((Int) -> Void)?
+
     @ObservationIgnored private var webView: WKWebView?
     @ObservationIgnored private var ink: InkLayer?
     @ObservationIgnored private var title = ""
     @ObservationIgnored private var musicXML = Data()
     @ObservationIgnored private var display = ReaderDisplay()
+    @ObservationIgnored private var startPage = 0
+    @ObservationIgnored private var interruptions = 0
+    @ObservationIgnored private var needsReload = false
+
+    var isReady: Bool { !isLoading && loadError == nil && !measures.isEmpty }
 
     // MARK: Chargement
 
-    func open(title: String, musicXML: Data, display: ReaderDisplay) -> WKWebView {
+    func open(title: String, musicXML: Data, display: ReaderDisplay, page: Int) -> WKWebView {
         self.title = title
         self.musicXML = musicXML
         self.display = display
+        startPage = page
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -107,13 +126,33 @@ final class ReaderController: NSObject {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         addGestures(to: webView)
         self.webView = webView
+        loadRenderer()
+        return webView
+    }
 
+    private func loadRenderer() {
         if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Renderer") {
-            webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+            webView?.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         } else {
             Task { fail(CocoaError(.fileNoSuchFile)) }
         }
-        return webView
+    }
+
+    /// iPadOS peut arrêter le processus web pour récupérer sa mémoire, surtout en arrière-plan.
+    private func recover() {
+        interruptions += 1
+        guard interruptions <= 3 else { return fail(CocoaError(.fileReadUnknown)) }
+        if !isLoading { startPage = page }
+        isLoading = true
+        loadError = nil
+        needsReload = true
+        if UIApplication.shared.applicationState != .background { reloadIfNeeded() }
+    }
+
+    func reloadIfNeeded() {
+        guard needsReload else { return }
+        needsReload = false
+        loadRenderer()
     }
 
     func addInk(_ drawings: [Int: PKDrawing], onChange: @escaping (Int, PKDrawing) -> Void) {
@@ -154,25 +193,29 @@ final class ReaderController: NSObject {
         struct Rendering: Decodable {
             let voices: [ScoreVoice]
             let measures: [ScoreMeasure]
-            let pages: [CGRect.Web]
+            let layout: PageLayout
         }
         let result = try await call(
-            """
-            const rendering = await window.renderScore(base64, title);
-            return JSON.stringify({ ...rendering, pages: window.pageFrames() });
-            """,
-            ["base64": musicXML.base64EncodedString(), "title": title]
+            "return JSON.stringify(await window.renderScore(base64, title, page));",
+            ["base64": musicXML.base64EncodedString(), "title": title, "page": startPage]
         )
         let rendering = try JSONDecoder().decode(Rendering.self, from: Data((result as? String ?? "").utf8))
         try await applyDisplay()
         voices = rendering.voices
         measures = rendering.measures
-        pageCount = rendering.pages.count
-        ink?.setPageFrames(rendering.pages.map(\.rect))
+        pageCount = rendering.layout.pages.count
+        pagesPerScreen = rendering.layout.columns
+        page = firstPage(ofScreenShowing: min(startPage, max(0, pageCount - 1)))
+        ink?.setLayout(rendering.layout)
         isLoading = false
+        loadError = nil
+        interruptions = 0
+        alignPage(animated: false)
     }
 
     private func fail(_ error: Error) {
+        // `recover` s'en charge : la partition va être rechargée.
+        if (error as? WKError)?.code == .webContentProcessTerminated { return }
         isLoading = false
         loadError = error.localizedDescription
     }
@@ -184,19 +227,38 @@ final class ReaderController: NSObject {
 
     // MARK: Pages
 
+    var visiblePages: Range<Int> {
+        page..<max(page + 1, min(page + pagesPerScreen, pageCount))
+    }
+
+    var isAtEnd: Bool { visiblePages.upperBound >= pageCount }
+
+    /// `step` compte des écrans : une page, ou deux en paysage.
     func turnPage(by step: Int) {
-        go(toPage: page + step)
+        guard !isLoading else { return }
+        let target = page + step * pagesPerScreen
+        if (0..<pageCount).contains(target) {
+            go(toPage: target)
+        } else {
+            onTurnPastEnd?(step)
+        }
     }
 
     func go(toPage target: Int) {
-        guard (0..<pageCount).contains(target), target != page else { return }
-        page = target
+        guard (0..<pageCount).contains(target) else { return }
+        let first = firstPage(ofScreenShowing: target)
+        guard first != page else { return }
+        page = first
         alignPage(animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    private func firstPage(ofScreenShowing page: Int) -> Int {
+        page - page % pagesPerScreen
     }
 
     private func alignPage(animated: Bool) {
         guard let scrollView = webView?.scrollView else { return }
-        let x = CGFloat(page) * scrollView.bounds.width * scrollView.zoomScale
+        let x = CGFloat(page / pagesPerScreen) * scrollView.bounds.width * scrollView.zoomScale
         scrollView.setContentOffset(CGPoint(x: x, y: 0), animated: animated)
     }
 
@@ -215,7 +277,8 @@ final class ReaderController: NSObject {
             let zoom = scrollView.zoomScale
             let size = scrollView.bounds.size
             let slot = size.width * zoom
-            let x = min(max(frame.midX * zoom - size.width / 2, CGFloat(page) * slot), CGFloat(page + 1) * slot - size.width)
+            let start = CGFloat(page / pagesPerScreen) * slot
+            let x = min(max(frame.midX * zoom - size.width / 2, start), start + slot - size.width)
             let y = min(max(frame.midY * zoom - size.height / 2, 0), scrollView.contentSize.height - size.height)
             scrollView.setContentOffset(CGPoint(x: x, y: y), animated: !UIAccessibility.isReduceMotionEnabled)
         }
@@ -240,12 +303,19 @@ final class ReaderController: NSObject {
     }
 
     var firstVisibleMeasure: Int {
-        measures.firstIndex { $0.page == page } ?? 0
+        measures.firstIndex { visiblePages.contains($0.page) } ?? 0
     }
 
-    fileprivate func layoutDidChange(_ frames: [CGRect]) {
+    func isVisible(measure index: Int) -> Bool {
+        measures.indices.contains(index) && visiblePages.contains(measures[index].page)
+    }
+
+    fileprivate func layoutDidChange(_ layout: PageLayout) {
+        guard !isLoading else { return }
+        pagesPerScreen = layout.columns
+        page = firstPage(ofScreenShowing: page)
         alignPage(animated: false)
-        ink?.setPageFrames(frames)
+        ink?.setLayout(layout)
     }
 
     private var isZoomed: Bool {
@@ -257,7 +327,7 @@ final class ReaderController: NSObject {
         let width = scrollView.bounds.width * scrollView.zoomScale
         guard width > 0, pageCount > 0 else { return }
         let visible = Int((scrollView.contentOffset.x + scrollView.bounds.width / 2) / width)
-        page = min(max(0, visible), pageCount - 1)
+        page = firstPage(ofScreenShowing: min(max(0, visible * pagesPerScreen), pageCount - 1))
     }
 
     // MARK: Gestes
@@ -389,7 +459,7 @@ extension ReaderController: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        fail(CocoaError(.fileReadUnknown))
+        recover()
     }
 }
 
@@ -402,11 +472,16 @@ private final class LayoutMessages: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        let frames = (message.body as? [[String: Double]] ?? []).map {
-            CGRect(x: $0["x"] ?? 0, y: $0["y"] ?? 0, width: $0["width"] ?? 0, height: $0["height"] ?? 0)
-        }
-        reader?.layoutDidChange(frames)
+        guard let data = try? JSONSerialization.data(withJSONObject: message.body),
+              let layout = try? JSONDecoder().decode(PageLayout.self, from: data) else { return }
+        reader?.layoutDidChange(layout)
     }
+}
+
+/// Pages placées par `reader.js` : une ou deux par écran, et leur cadre dans la page web sans zoom.
+struct PageLayout: Decodable {
+    let columns: Int
+    let pages: [CGRect.Web]
 }
 
 extension CGRect {
