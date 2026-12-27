@@ -34,7 +34,7 @@ La détection automatique des reprises est décrite dans le plan.
 1. Ouvre [Xcode](https://developer.apple.com/xcode/) (26 ou plus récent) et termine sa configuration initiale.
 2. Ouvre `MesPartitions.xcodeproj` et sélectionne le schéma **MesPartitions**.
 3. Choisis un simulateur iPad avec iPadOS 26 ou plus récent, puis lance avec **⌘R**. Le runtime iOS est disponible dans **Xcode → Settings → Components**.
-4. Pour ton iPad, sélectionne-le comme destination, puis choisis ton équipe dans **Signing & Capabilities**. Adapte l’identifiant `com.mespartitions.reader` dans `App.xcconfig` si Xcode te le demande.
+4. Pour ton iPad, sélectionne-le comme destination, puis choisis ton équipe dans **Signing & Capabilities**. Au même endroit, adapte l’identifiant `com.mespartitions.reader.arcoz.dev` si Xcode te le demande.
 
 Le moteur de rendu est inclus dans le projet. Xcode suffit pour compiler. Pour essayer le flux complet, importe `MesPartitions/Resources/Exemple.musicxml` depuis Fichiers, ouvre la copie importée, ajoute une note dans **Repères → Notes de prononciation**, ferme la partition puis rouvre-la.
 
@@ -56,4 +56,10 @@ L’import, la sauvegarde, les listes de concert et l’écoute se testent dans 
 - [Préparer une partition](docs/IMPORT.md) — du papier au fichier à lire sur l’iPad.
 - [Partitions de démonstration](docs/PARTITIONS.md) — provenance de l’édition CC0 et contenu des exemples.
 
-Le son de piano vient du [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander) d’Alexander Holm, sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+## Licence
+
+Le code est sous [licence MIT](LICENSE). Les éléments tiers gardent leur propre licence :
+
+- **OpenSheetMusicDisplay** : [avis de licence](MesPartitions/Resources/Renderer/OSMD-LICENSE.txt).
+- **Partitions d’exemple** : [provenance et droits](docs/PARTITIONS.md).
+- **Son de piano** : [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander) d’Alexander Holm, sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

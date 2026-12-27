@@ -1,7 +1,8 @@
 // !$*UTF8*$!
 {
 	archiveVersion = 1;
-	classes = {};
+	classes = {
+	};
 	objectVersion = 56;
 	objects = {
 
@@ -30,6 +31,16 @@
 		100000000000000000000031 /* SetlistPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000031 /* SetlistPicker.swift */; };
 		100000000000000000000032 /* MesPartitionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000032 /* MesPartitionsTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		900000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 600000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 500000000000000000000001;
+			remoteInfo = MesPartitions;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		200000000000000000000001 /* MesPartitionsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MesPartitionsApp.swift; sourceTree = "<group>"; };
@@ -61,13 +72,24 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		300000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		300000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		400000000000000000000001 = {
 			isa = PBXGroup;
-			children = (400000000000000000000002 /* MesPartitions */, 400000000000000000000007 /* Tests */, 200000000000000000000009 /* App.xcconfig */, 400000000000000000000006 /* Products */);
+			children = (
+				400000000000000000000002 /* MesPartitions */,
+				400000000000000000000007 /* Tests */,
+				200000000000000000000009 /* App.xcconfig */,
+				400000000000000000000006 /* Products */,
+			);
 			sourceTree = "<group>";
 		};
 		400000000000000000000002 /* MesPartitions */ = {
@@ -83,61 +105,78 @@
 		};
 		400000000000000000000003 /* Library */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000002 /* Score.swift */, 200000000000000000000003 /* MusicXMLImport.swift */, 200000000000000000000004 /* LibraryView.swift */, 200000000000000000000026 /* LibraryCollection.swift */, 200000000000000000000029 /* ZipArchive.swift */, 200000000000000000000030 /* LibraryBackup.swift */, 200000000000000000000031 /* SetlistPicker.swift */);
+			children = (
+				200000000000000000000002 /* Score.swift */,
+				200000000000000000000003 /* MusicXMLImport.swift */,
+				200000000000000000000004 /* LibraryView.swift */,
+				200000000000000000000026 /* LibraryCollection.swift */,
+				200000000000000000000029 /* ZipArchive.swift */,
+				200000000000000000000030 /* LibraryBackup.swift */,
+				200000000000000000000031 /* SetlistPicker.swift */,
+			);
 			path = Library;
 			sourceTree = "<group>";
 		};
 		400000000000000000000004 /* Reader */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000005 /* ScoreReaderView.swift */, 200000000000000000000023 /* ReaderController.swift */, 200000000000000000000024 /* ScoreMarks.swift */, 200000000000000000000025 /* InkLayer.swift */, 200000000000000000000027 /* VoicePlayer.swift */);
+			children = (
+				200000000000000000000005 /* ScoreReaderView.swift */,
+				200000000000000000000023 /* ReaderController.swift */,
+				200000000000000000000024 /* ScoreMarks.swift */,
+				200000000000000000000025 /* InkLayer.swift */,
+				200000000000000000000027 /* VoicePlayer.swift */,
+			);
 			path = Reader;
 			sourceTree = "<group>";
 		};
 		400000000000000000000005 /* Resources */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000006 /* Exemple.musicxml */, 200000000000000000000010 /* BWV269.musicxml */, 200000000000000000000018 /* AmazingGrace.musicxml */, 200000000000000000000019 /* StilleNacht.musicxml */, 200000000000000000000020 /* OComeAllYeFaithful.musicxml */, 200000000000000000000021 /* EtudePupitres.musicxml */, 200000000000000000000022 /* Hallelujah.musicxml */, 200000000000000000000007 /* Renderer */, 200000000000000000000028 /* Piano */);
+			children = (
+				200000000000000000000006 /* Exemple.musicxml */,
+				200000000000000000000010 /* BWV269.musicxml */,
+				200000000000000000000018 /* AmazingGrace.musicxml */,
+				200000000000000000000019 /* StilleNacht.musicxml */,
+				200000000000000000000020 /* OComeAllYeFaithful.musicxml */,
+				200000000000000000000021 /* EtudePupitres.musicxml */,
+				200000000000000000000022 /* Hallelujah.musicxml */,
+				200000000000000000000007 /* Renderer */,
+				200000000000000000000028 /* Piano */,
+			);
 			path = Resources;
 			sourceTree = "<group>";
 		};
 		400000000000000000000006 /* Products */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000008 /* MesPartitions.app */, 200000000000000000000033 /* MesPartitionsTests.xctest */);
+			children = (
+				200000000000000000000008 /* MesPartitions.app */,
+				200000000000000000000033 /* MesPartitionsTests.xctest */,
+			);
 			name = Products;
 			sourceTree = "<group>";
 		};
 		400000000000000000000007 /* Tests */ = {
 			isa = PBXGroup;
-			children = (200000000000000000000032 /* MesPartitionsTests.swift */);
+			children = (
+				200000000000000000000032 /* MesPartitionsTests.swift */,
+			);
 			path = Tests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
-/* Begin PBXContainerItemProxy section */
-		900000000000000000000001 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 600000000000000000000001 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 500000000000000000000001;
-			remoteInfo = MesPartitions;
-		};
-/* End PBXContainerItemProxy section */
-
-/* Begin PBXTargetDependency section */
-		900000000000000000000002 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 500000000000000000000001 /* MesPartitions */;
-			targetProxy = 900000000000000000000001 /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
-
 /* Begin PBXNativeTarget section */
 		500000000000000000000001 /* MesPartitions */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 800000000000000000000002 /* Target build configurations */;
-			buildPhases = (300000000000000000000002 /* Sources */, 300000000000000000000001 /* Frameworks */, 300000000000000000000003 /* Resources */);
-			buildRules = ();
-			dependencies = ();
+			buildConfigurationList = 800000000000000000000002 /* Build configuration list for PBXNativeTarget "MesPartitions" */;
+			buildPhases = (
+				300000000000000000000002 /* Sources */,
+				300000000000000000000001 /* Frameworks */,
+				300000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
 			name = MesPartitions;
 			productName = MesPartitions;
 			productReference = 200000000000000000000008 /* MesPartitions.app */;
@@ -145,10 +184,15 @@
 		};
 		500000000000000000000002 /* MesPartitionsTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 800000000000000000000003 /* Test build configurations */;
-			buildPhases = (300000000000000000000004 /* Sources */);
-			buildRules = ();
-			dependencies = (900000000000000000000002 /* PBXTargetDependency */);
+			buildConfigurationList = 800000000000000000000003 /* Build configuration list for PBXNativeTarget "MesPartitionsTests" */;
+			buildPhases = (
+				300000000000000000000004 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				900000000000000000000002 /* PBXTargetDependency */,
+			);
 			name = MesPartitionsTests;
 			productName = MesPartitionsTests;
 			productReference = 200000000000000000000033 /* MesPartitionsTests.xctest */;
@@ -161,18 +205,32 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				TargetAttributes = { 500000000000000000000001 = { CreatedOnToolsVersion = 26.0; }; 500000000000000000000002 = { CreatedOnToolsVersion = 26.0; TestTargetID = 500000000000000000000001; }; };
+				TargetAttributes = {
+					500000000000000000000001 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					500000000000000000000002 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 500000000000000000000001;
+					};
+				};
 			};
-			buildConfigurationList = 800000000000000000000001 /* Project build configurations */;
+			buildConfigurationList = 800000000000000000000001 /* Build configuration list for PBXProject "MesPartitions" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = fr;
 			hasScannedForEncodings = 0;
-			knownRegions = (fr, Base);
+			knownRegions = (
+				fr,
+				Base,
+			);
 			mainGroup = 400000000000000000000001;
 			productRefGroup = 400000000000000000000006 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (500000000000000000000001 /* MesPartitions */, 500000000000000000000002 /* MesPartitionsTests */);
+			targets = (
+				500000000000000000000001 /* MesPartitions */,
+				500000000000000000000002 /* MesPartitionsTests */,
+			);
 		};
 /* End PBXProject section */
 
@@ -180,7 +238,17 @@
 		300000000000000000000003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (100000000000000000000006 /* Exemple.musicxml in Resources */, 100000000000000000000008 /* BWV269.musicxml in Resources */, 100000000000000000000018 /* AmazingGrace.musicxml in Resources */, 100000000000000000000019 /* StilleNacht.musicxml in Resources */, 100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */, 100000000000000000000021 /* EtudePupitres.musicxml in Resources */, 100000000000000000000022 /* Hallelujah.musicxml in Resources */, 100000000000000000000007 /* Renderer in Resources */, 100000000000000000000028 /* Piano in Resources */);
+			files = (
+				100000000000000000000006 /* Exemple.musicxml in Resources */,
+				100000000000000000000008 /* BWV269.musicxml in Resources */,
+				100000000000000000000018 /* AmazingGrace.musicxml in Resources */,
+				100000000000000000000019 /* StilleNacht.musicxml in Resources */,
+				100000000000000000000020 /* OComeAllYeFaithful.musicxml in Resources */,
+				100000000000000000000021 /* EtudePupitres.musicxml in Resources */,
+				100000000000000000000022 /* Hallelujah.musicxml in Resources */,
+				100000000000000000000007 /* Renderer in Resources */,
+				100000000000000000000028 /* Piano in Resources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
@@ -209,10 +277,20 @@
 		300000000000000000000004 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (100000000000000000000032 /* MesPartitionsTests.swift in Sources */);
+			files = (
+				100000000000000000000032 /* MesPartitionsTests.swift in Sources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		900000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 500000000000000000000001 /* MesPartitions */;
+			targetProxy = 900000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		700000000000000000000001 /* Debug */ = {
@@ -244,13 +322,25 @@
 		700000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 200000000000000000000009 /* App.xcconfig */;
-			buildSettings = {};
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = B956DDJ4MJ;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mespartitions.reader.arcoz.dev;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+			};
 			name = Debug;
 		};
 		700000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 200000000000000000000009 /* App.xcconfig */;
-			buildSettings = {};
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = B956DDJ4MJ;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mespartitions.reader.arcoz.dev;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+			};
 			name = Release;
 		};
 		700000000000000000000005 /* Debug */ = {
@@ -284,21 +374,30 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		800000000000000000000001 /* Project build configurations */ = {
+		800000000000000000000001 /* Build configuration list for PBXProject "MesPartitions" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = (700000000000000000000001 /* Debug */, 700000000000000000000002 /* Release */);
+			buildConfigurations = (
+				700000000000000000000001 /* Debug */,
+				700000000000000000000002 /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		800000000000000000000002 /* Target build configurations */ = {
+		800000000000000000000002 /* Build configuration list for PBXNativeTarget "MesPartitions" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = (700000000000000000000003 /* Debug */, 700000000000000000000004 /* Release */);
+			buildConfigurations = (
+				700000000000000000000003 /* Debug */,
+				700000000000000000000004 /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		800000000000000000000003 /* Test build configurations */ = {
+		800000000000000000000003 /* Build configuration list for PBXNativeTarget "MesPartitionsTests" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = (700000000000000000000005 /* Debug */, 700000000000000000000006 /* Release */);
+			buildConfigurations = (
+				700000000000000000000005 /* Debug */,
+				700000000000000000000006 /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
